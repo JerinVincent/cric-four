@@ -51,6 +51,7 @@ const state = {
   mode: 'two-player',           // 'two-player' | 'vs-computer' | 'online'
   playerSlot: null,             // 'X' | 'O' when mode is online
   difficulty: 'easy',
+  questionTopic: 'all',
   powerupsEnabled: true,
 
   currentPlayer: 'X',
@@ -112,6 +113,33 @@ document.querySelectorAll('.diff-btn[data-diff]').forEach(btn => {
     btn.classList.add('active');
     btn.setAttribute('aria-pressed', 'true');
     state.difficulty = btn.dataset.diff;
+  });
+});
+
+/** Question type buttons (Home + Rematch) */
+function syncTopicButtons() {
+  document.querySelectorAll('.topic-btn[data-topic], .topic-btn[data-rematch-topic]').forEach(btn => {
+    const val = btn.dataset.topic || btn.dataset.rematchTopic;
+    const isActive = val === state.questionTopic;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+document.querySelectorAll('.topic-btn[data-topic]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.questionTopic = btn.dataset.topic;
+    syncTopicButtons();
+  });
+});
+
+document.querySelectorAll('.topic-btn[data-rematch-topic]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.questionTopic = btn.dataset.rematchTopic;
+    syncTopicButtons();
+    if (state.mode === 'online' && window.MP?.setRematchTopic) {
+      window.MP.setRematchTopic(state.questionTopic);
+    }
   });
 });
 
@@ -191,7 +219,9 @@ function startNewRound() {
 
 /* ── Question pool helpers (identical API to Cric Tac Toe) ── */
 function buildPool() {
-  const questions = getQuestionsByDifficulty(state.difficulty);
+  const questions = typeof getFilteredQuestions === 'function'
+    ? getFilteredQuestions(state.difficulty, state.questionTopic)
+    : getQuestionsByDifficulty(state.difficulty);
   if (questions.length === 0) return shuffleArray([...QUESTION_BANK]);
   return shuffleArray(questions);
 }
@@ -1043,6 +1073,7 @@ function endGame(winner) {
 
   saveScores();
   updateFinalScoreboard();
+  syncTopicButtons();
   setTimeout(() => showScreen('endScreen'), 900);
 }
 
@@ -1403,6 +1434,8 @@ function startOnlineRound(roomData, playerSlot) {
   state.mode = 'online';
   state.playerSlot = playerSlot;
   state.difficulty = data.difficulty || state.difficulty;
+  state.questionTopic = data.questionTopic || 'all';
+  syncTopicButtons();
   state.powerupsEnabled = data.powerups !== false;
   state.names.X = data.hostName || 'Host';
   state.names.O = data.guestName || 'Guest';
@@ -1435,6 +1468,7 @@ window.CF = {
   updateFinalScoreboard,
   updateColButtonStates,
   renderPowerupBadges_online,
+  syncTopicButtons,
   openModalFromData,
   playSound,
   showToast,

@@ -611,9 +611,541 @@ const QUESTION_BANK = [
     options: ["England and South Africa", "England and Australia", "Australia and India", "England and West Indies"],
     answerIndex: 1,
     difficulty: "easy",
-    category: "Test records"
+    category: "Test records",
+    topics: ["team", "test"]
+  },
+
+  /* ─────────── Expanded Bank: Players, Teams, Leagues, Formats & General ─────────── */
+
+  {
+    question: "Who was the first batsman to score a double century (200*) in Men's ODI cricket?",
+    options: ["Virender Sehwag", "Sachin Tendulkar", "Rohit Sharma", "Chris Gayle"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Who holds the record for the highest individual score in Men's ODI cricket (264 runs)?",
+    options: ["Martin Guptill", "Virender Sehwag", "Rohit Sharma", "Fakhar Zaman"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Which bowler took the most wickets in a single Men's Cricket World Cup edition (27 wickets in 2019)?",
+    options: ["Glenn McGrath", "Mitchell Starc", "Jasprit Bumrah", "Lasith Malinga"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Who is the only player to hit 4 consecutive sixes in the final over to win a T20 World Cup final (2016)?",
+    options: ["Carlos Brathwaite", "Marlon Samuels", "Chris Gayle", "Daren Sammy"],
+    answerIndex: 0,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["player", "t20", "team"]
+  },
+  {
+    question: "Which Australian captain led his team to three consecutive Men's ODI World Cup wins (1999, 2003, 2007)?",
+    options: ["Steve Waugh and Ricky Ponting", "Ricky Ponting alone", "Allan Border", "Michael Clarke"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["player", "team", "odi"]
+  },
+  {
+    question: "Who scored the fastest fifty in T20 International cricket (12 balls) in 2007?",
+    options: ["Chris Gayle", "Yuvraj Singh", "KL Rahul", "Colin Munro"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player", "t20"]
+  },
+  {
+    question: "Which Indian bowler was the first to take a hat-trick in a Men's ODI World Cup match?",
+    options: ["Kapil Dev", "Chetan Sharma", "Mohammed Shami", "Harbhajan Singh"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Who was the first captain to win all three major ICC trophies: T20 World Cup, ODI World Cup, and Champions Trophy?",
+    options: ["Ricky Ponting", "MS Dhoni", "Clive Lloyd", "Imran Khan"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player", "team", "odi", "t20"]
+  },
+  {
+    question: "Which Sri Lankan fast bowler famously took 4 wickets in 4 consecutive balls in a 2007 World Cup match?",
+    options: ["Chaminda Vaas", "Lasith Malinga", "Nuwan Kulasekara", "Muttiah Muralitharan"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Who scored the fastest century in Men's ODI cricket (off 31 balls)?",
+    options: ["Corey Anderson", "Shahid Afridi", "AB de Villiers", "Glenn Maxwell"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Which South African all-rounder is the only player with over 10,000 runs and 250+ wickets in both Tests and ODIs?",
+    options: ["Shaun Pollock", "Jacques Kallis", "Lance Klusener", "Hansie Cronje"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Legendary players",
+    topics: ["player", "test", "odi"]
+  },
+  {
+    question: "Which West Indies batsman hit the first ever double century in a Men's Cricket World Cup match (215 vs Zimbabwe in 2015)?",
+    options: ["Chris Gayle", "Marlon Samuels", "Brian Lara", "Darren Bravo"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Who was the first bowler to reach 500 wickets in Test cricket?",
+    options: ["Shane Warne", "Muttiah Muralitharan", "Courtney Walsh", "Wasim Akram"],
+    answerIndex: 2,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which English all-rounder played a match-winning 135* at Headingley in the 2019 Ashes?",
+    options: ["Andrew Flintoff", "Ben Stokes", "Ian Botham", "Moeen Ali"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player", "test", "team"]
+  },
+  {
+    question: "Who holds the record for the most runs in a single Test series (974 runs in 1930)?",
+    options: ["Wally Hammond", "Don Bradman", "Brian Lara", "Sunil Gavaskar"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which country won the 1992 Men's Cricket World Cup under captain Imran Khan?",
+    options: ["England", "Pakistan", "New Zealand", "Australia"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "odi", "player"]
+  },
+  {
+    question: "Which country won the 1996 Men's Cricket World Cup final in Lahore?",
+    options: ["Australia", "India", "Sri Lanka", "Pakistan"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Which team won the 2009 ICC World Twenty20 held in England?",
+    options: ["Sri Lanka", "Pakistan", "India", "England"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["team", "t20"]
+  },
+  {
+    question: "Which national team is nicknamed the 'Black Caps'?",
+    options: ["South Africa", "New Zealand", "England", "Zimbabwe"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["team", "general"]
+  },
+  {
+    question: "Which national team is nicknamed the 'Proteas'?",
+    options: ["Australia", "West Indies", "South Africa", "Bangladesh"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["team", "general"]
+  },
+  {
+    question: "Which team won the 2010 and 2022 Men's T20 World Cups?",
+    options: ["West Indies", "England", "Australia", "India"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["team", "t20"]
+  },
+  {
+    question: "Which country won the first Women's Cricket World Cup in 1973 (two years before the men's)?",
+    options: ["Australia", "England", "New Zealand", "India"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Which team won the 2013 ICC Champions Trophy final against England?",
+    options: ["Australia", "South Africa", "India", "Sri Lanka"],
+    answerIndex: 2,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Which country won the 2023 ICC World Test Championship final at The Oval?",
+    options: ["India", "Australia", "England", "New Zealand"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "test"]
+  },
+  {
+    question: "Which team won the 2021 Men's T20 World Cup in the UAE?",
+    options: ["New Zealand", "Australia", "Pakistan", "England"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "t20"]
+  },
+  {
+    question: "Which team was bowled out for 36 — their lowest Test innings total — against Australia in Adelaide in 2020?",
+    options: ["England", "India", "Pakistan", "New Zealand"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["team", "test"]
+  },
+  {
+    question: "Which team holds the lowest completed innings total in Men's Test cricket (26 all out in 1955)?",
+    options: ["South Africa", "New Zealand", "Bangladesh", "Zimbabwe"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["team", "test"]
+  },
+  {
+    question: "Which IPL franchise won the title in 2016 under David Warner's captaincy?",
+    options: ["Royal Challengers Bangalore", "Sunrisers Hyderabad", "Kolkata Knight Riders", "Gujarat Lions"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["league", "t20", "team"]
+  },
+  {
+    question: "Which IPL team is known as the 'Men in Yellow' or 'Whistle Podu'?",
+    options: ["Mumbai Indians", "Chennai Super Kings", "Rajasthan Royals", "Punjab Kings"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["league", "t20", "team"]
+  },
+  {
+    question: "Who won the Orange Cap (most runs) in the 2016 IPL season with a record 973 runs?",
+    options: ["David Warner", "AB de Villiers", "Virat Kohli", "Chris Gayle"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["league", "t20", "player"]
+  },
+  {
+    question: "Which IPL franchise won the 2022 IPL title in its very first season?",
+    options: ["Lucknow Super Giants", "Gujarat Titans", "Rajasthan Royals", "Sunrisers Hyderabad"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["league", "t20", "team"]
+  },
+  {
+    question: "Which Australian T20 league is abbreviated as the 'BBL'?",
+    options: ["Big Bash League", "Brisbane Batting League", "British Bash League", "Big Bowl League"],
+    answerIndex: 0,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["league", "t20"]
+  },
+  {
+    question: "Which franchise T20 league is played in the Caribbean?",
+    options: ["PSL", "CPL", "SA20", "BPL"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["league", "t20"]
+  },
+  {
+    question: "Which IPL franchise was previously named 'Kings XI Punjab'?",
+    options: ["Punjab Kings", "Punjab Warriors", "Chandigarh Kings", "Punjab Capitals"],
+    answerIndex: 0,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["league", "t20", "team"]
+  },
+  {
+    question: "Who captained Kolkata Knight Riders to their IPL titles in 2012 and 2014?",
+    options: ["Sourav Ganguly", "Gautam Gambhir", "Dinesh Karthik", "Andre Russell"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["league", "t20", "player"]
+  },
+  {
+    question: "Who hit the fastest century in IPL history (off 30 balls, against Pune Warriors in 2013)?",
+    options: ["AB de Villiers", "Chris Gayle", "Yusuf Pathan", "David Miller"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["league", "t20", "player"]
+  },
+  {
+    question: "Which Pakistani T20 league is known as the 'PSL'?",
+    options: ["Pakistan Super League", "Premier Super League", "Punjab Super League", "Pakistan Sixes League"],
+    answerIndex: 0,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["league", "t20"]
+  },
+  {
+    question: "In the IPL, what colour cap is awarded to the tournament's leading wicket-taker?",
+    options: ["Orange Cap", "Purple Cap", "Green Cap", "Gold Cap"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["league", "t20", "general"]
+  },
+  {
+    question: "Which team won back-to-back IPL titles in 2010 and 2011?",
+    options: ["Mumbai Indians", "Chennai Super Kings", "Kolkata Knight Riders", "Deccan Chargers"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["league", "t20", "team"]
+  },
+  {
+    question: "Which defunct IPL franchise won the 2009 IPL season in South Africa?",
+    options: ["Kochi Tuskers Kerala", "Deccan Chargers", "Pune Warriors India", "Gujarat Lions"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["league", "t20", "team"]
+  },
+  {
+    question: "In T20 International cricket, how many overs does each side bowl in a standard innings?",
+    options: ["10 overs", "20 overs", "25 overs", "50 overs"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["t20", "general"]
+  },
+  {
+    question: "What happens immediately after a front-foot no-ball is bowled in limited-overs (ODI & T20) cricket?",
+    options: ["Dead ball", "Free Hit on the next legal delivery", "5 penalty runs only", "Batter gets 2 extra lives"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["odi", "t20", "general"]
+  },
+  {
+    question: "In Test cricket, what is the standard maximum number of days scheduled for a match?",
+    options: ["3 days", "4 days", "5 days", "6 days"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "In Test cricket, what is the 'follow-on' lead margin in a 5-day match?",
+    options: ["100 runs", "150 runs", "200 runs", "250 runs"],
+    answerIndex: 2,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "What colour ball is traditionally used in day-night Test matches?",
+    options: ["White", "Pink", "Orange", "Yellow"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "In ODI cricket, how many overs can a single bowler bowl in a full 50-over innings?",
+    options: ["8 overs", "10 overs", "12 overs", "15 overs"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["odi", "general"]
+  },
+  {
+    question: "How many balls are in a standard legal over in cricket?",
+    options: ["4", "5", "6", "8"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "How many ways can a batter be dismissed in the Laws of Cricket (after 'Handled the ball' was merged)?",
+    options: ["8", "9", "10", "11"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "What is it called when a batter is out first ball faced in an innings?",
+    options: ["Silver duck", "Golden duck", "Diamond duck", "Royal duck"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "What is a 'yorker' in cricket?",
+    options: ["A short-pitched ball aimed at the helmet", "A ball pitched right at or near the batter's feet/popping crease", "A slow spinning delivery", "A ball that bounces twice"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "What is the '30-yard circle' used for in limited-overs cricket?",
+    options: ["Measuring boundary length", "Enforcing fielding restrictions", "Marking the bowler's run-up", "Positioning the third umpire"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["odi", "t20", "general"]
+  },
+  {
+    question: "Which fielding position sits directly behind the wicket-keeper and beside the slips?",
+    options: ["Gully", "Point", "Mid-off", "Deep cover"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "In cricket, what are the two small wooden pieces balanced on top of the three stumps called?",
+    options: ["Pegs", "Bails", "Pins", "Caps"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "Which iconic cricket ground in Sydney is abbreviated as the 'SCG'?",
+    options: ["Sydney Cricket Ground", "South Coast Ground", "Sydney Central Ground", "Southern Cross Ground"],
+    answerIndex: 0,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["general", "test"]
+  },
+  {
+    question: "Which England vs Australia Test series is played every ~2 years for a tiny terracotta urn?",
+    options: ["The Border-Gavaskar Trophy", "The Ashes", "The Wisden Trophy", "The Frank Worrell Trophy"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["test", "team", "general"]
+  },
+  {
+    question: "What is the name of the bilateral Test trophy contested between India and Australia?",
+    options: ["The Pataudi Trophy", "The Border-Gavaskar Trophy", "The Gavaskar-Tendulkar Cup", "The Chappell-Hadlee Trophy"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["test", "team"]
+  },
+  {
+    question: "Which Indian city is home to the M. A. Chidambaram Stadium (Chepauk)?",
+    options: ["Hyderabad", "Bengaluru", "Chennai", "Pune"],
+    answerIndex: 2,
+    difficulty: "medium",
+    category: "Stadiums and trivia",
+    topics: ["general", "league"]
+  },
+  {
+    question: "In T20 cricket, what does a bowler's 'economy rate' measure?",
+    options: ["Wickets per match", "Average runs conceded per over", "Percentage of dot balls", "Fastest ball speed"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Rules and terminology",
+    topics: ["t20", "odi", "general"]
   }
 ];
+
+/**
+ * Supported question-type filters shown on the Home and Rematch screens.
+ */
+const TOPIC_LABELS = {
+  all:     'All / Mixed',
+  player:  'Players',
+  team:    'Teams',
+  league:  'Leagues',
+  odi:     'ODI',
+  t20:     'T20',
+  test:    'Test',
+  general: 'General'
+};
+
+/**
+ * Infers topic tags for questions that do not declare an explicit `topics` array,
+ * so legacy or user-added questions work seamlessly with all filters.
+ * @param {object} q
+ * @returns {string[]}
+ */
+function inferQuestionTopics(q) {
+  if (Array.isArray(q.topics) && q.topics.length) return q.topics;
+
+  const text = `${q.question} ${(q.options || []).join(' ')}`.toLowerCase();
+  const cat  = (q.category || '').toLowerCase();
+  const tags = new Set();
+
+  if (cat === 'ipl' || /\bipl\b|league|bbl|psl|cpl|blast|super kings|mumbai indians|royal challengers|royals|knight riders|capitals|sunrisers/.test(text)) {
+    tags.add('league');
+    tags.add('t20');
+  }
+  if (/\bt20\b|twenty20|powerplay/.test(text)) tags.add('t20');
+  if (/\bodi\b|one day|50 overs|world cup/.test(text) && !/\bt20\b|twenty20/.test(text)) tags.add('odi');
+  if (cat === 'test records' || /\btest\b|ashes|innings|bradman|follow-on|boxing day/.test(text)) tags.add('test');
+  if (cat === 'legendary players' || /^who\b|batsman|bowler|captain|cricketer|player/.test(text)) tags.add('player');
+  if (/which (country|team|nation|franchise)|nicknamed|beat in the final|won the/.test(text)) tags.add('team');
+  if (cat === 'rules and terminology' || cat === 'stadiums and trivia' || tags.size === 0) tags.add('general');
+
+  return [...tags];
+}
+
+/**
+ * Returns a filtered copy of QUESTION_BANK for the given difficulty and topic.
+ * Falls back gracefully if a narrow combination has no exact matches.
+ * @param {'easy'|'medium'|'hard'|'all'} difficulty
+ * @param {string} topic
+ * @returns {object[]}
+ */
+function getFilteredQuestions(difficulty = 'all', topic = 'all') {
+  let pool = difficulty === 'all'
+    ? [...QUESTION_BANK]
+    : QUESTION_BANK.filter(q => q.difficulty === difficulty);
+
+  if (topic && topic !== 'all') {
+    const byTopic = pool.filter(q => inferQuestionTopics(q).includes(topic));
+    if (byTopic.length > 0) return byTopic;
+    // Fallback to all difficulties for the chosen topic before falling back to full pool
+    const anyDiffTopic = QUESTION_BANK.filter(q => inferQuestionTopics(q).includes(topic));
+    if (anyDiffTopic.length > 0) return anyDiffTopic;
+  }
+
+  return pool.length > 0 ? pool : [...QUESTION_BANK];
+}
 
 /**
  * Returns a filtered copy of QUESTION_BANK for the given difficulty.
@@ -622,8 +1154,7 @@ const QUESTION_BANK = [
  * @returns {object[]}
  */
 function getQuestionsByDifficulty(difficulty) {
-  if (difficulty === 'all') return [...QUESTION_BANK];
-  return QUESTION_BANK.filter(q => q.difficulty === difficulty);
+  return getFilteredQuestions(difficulty, 'all');
 }
 
 /**

@@ -30,6 +30,7 @@
         "guestName": { ".validate": "newData.val() === null || (newData.isString() && newData.val().length <= 20)" },
         "createdAt": { ".validate": "newData.isNumber()" },
         "difficulty":{ ".validate": "newData.isString()" },
+        "questionTopic":{ ".validate": "newData.isString()" },
         "powerups":  { ".validate": "newData.isBoolean()" },
         "status": {
           ".validate": "newData.isString() && newData.val().matches(/^(waiting|playing|superover|finished|abandoned)$/)"
@@ -105,9 +106,10 @@
 
         /* Rematch signals */
         "rematch": {
-          "hostWants":  { ".validate": "newData.isBoolean()" },
-          "guestWants": { ".validate": "newData.isBoolean()" },
-          "round":      { ".validate": "newData.isNumber()" }
+          "hostWants":     { ".validate": "newData.isBoolean()" },
+          "guestWants":    { ".validate": "newData.isBoolean()" },
+          "round":         { ".validate": "newData.isNumber()" },
+          "questionTopic": { ".validate": "newData.isString() || newData.val() === null" }
         },
 
         /* Presence / disconnect */

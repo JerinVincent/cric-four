@@ -95,7 +95,7 @@ async function initOnlineMode() {
 }
 
 /** Create a new room as host. */
-async function createRoom(displayName, difficulty, powerupsOn) {
+async function createRoom(displayName, difficulty, powerupsOn, questionTopic = 'all') {
   if (!mp.uid) return;
   const code    = generateRoomCode();
   const roomRef = ref(db, `rooms/${code}`);
@@ -107,6 +107,7 @@ async function createRoom(displayName, difficulty, powerupsOn) {
     guestName:  null,
     createdAt:  Date.now(),
     difficulty,
+    questionTopic,
     powerups:   powerupsOn,
     status:     'waiting',
     board:      Object.fromEntries(Array(42).fill(null).map((_, i) => [i, null])),
@@ -518,6 +519,12 @@ async function requestRematch() {
   await update(mp.roomRef, { [field]: true });
 }
 
+/** Update next-round question type before rematch starts. */
+async function setRematchTopic(topic) {
+  if (!mp.roomRef) return;
+  await update(mp.roomRef, { 'rematch/questionTopic': topic || 'all' });
+}
+
 /** Leave room (with confirmation from caller). */
 async function leaveRoom() {
   if (!mp.roomRef) return;
@@ -588,6 +595,7 @@ function renderFromDB(data) {
   CF.state.names.O        = data.guestName || 'Guest';
   CF.state.scores         = { ...{ X: 0, O: 0, draws: 0 }, ...(data.scores || {}) };
   CF.state.powerupsEnabled = data.powerups !== false;
+  CF.state.questionTopic  = data.rematch?.questionTopic || data.questionTopic || 'all';
 
   if (data.powerupState) {
     CF.state.streaks  = { ...data.powerupState.streaks };
@@ -854,6 +862,8 @@ function handleFinished(data) {
     : 'What a closely fought match!';
 
   CF.updateFinalScoreboard();
+  CF.state.questionTopic = data.rematch?.questionTopic || data.questionTopic || 'all';
+  CF.syncTopicButtons?.();
 
   // Show rematch button on end screen
   document.getElementById('playAgainBtn').textContent = 'Request Rematch';
@@ -880,9 +890,11 @@ function watchRematch(data) {
 async function resetRoomForRematch(data) {
   const nextFirst = data.currentPlayer === 'X' ? 'O' : 'X';
   const board = Object.fromEntries(Array(42).fill(null).map((_, i) => [i, null]));
+  const nextTopic = data.rematch?.questionTopic || data.questionTopic || 'all';
   await update(mp.roomRef, {
     board, currentPlayer: nextFirst,
     status: 'playing', winner: null,
+    questionTopic: nextTopic,
     moveCount: (data.moveCount || 0) + 1,
     currentQuestion: null, questionStartTime: null, pendingCol: null,
     lastAnswerResult: null,
@@ -891,6 +903,7 @@ async function resetRoomForRematch(data) {
     powerupState: { streaks:{X:0,O:0}, sixUsed:{X:false,O:false}, drsLeft:{X:1,O:1} },
     superOver: { active:false, phase:null, xCorrect:null, question:null, questionStartTime:null, winner:null },
     'rematch/hostWants': false, 'rematch/guestWants': false,
+    'rematch/questionTopic': null,
     'rematch/round': (data.rematch?.round || 1) + 1,
     usedQuestionIndices: {}
   });
@@ -1027,9 +1040,12 @@ function setupLeaveButton() {
 function pickOnlineQuestion(data) {
   // Build the used-indices set from DB
   const usedDB   = data.usedQuestionIndices || {};
-  const pool     = typeof getQuestionsByDifficulty === 'function'
-    ? getQuestionsByDifficulty(data.difficulty)
-    : [...QUESTION_BANK];
+  const topic    = data.questionTopic || 'all';
+  const pool     = typeof getFilteredQuestions === 'function'
+    ? getFilteredQuestions(data.difficulty, topic)
+    : typeof getQuestionsByDifficulty === 'function'
+      ? getQuestionsByDifficulty(data.difficulty)
+      : [...QUESTION_BANK];
 
   let candidates = pool.filter((_, i) => !usedDB[i]);
   if (candidates.length === 0) candidates = pool; // reshuffle
@@ -1264,6 +1280,7 @@ window.MP = {
   submitSuperOverAnswer,
   submitSixPowerup,
   requestRematch,
+  setRematchTopic,
   leaveRoom,
   get uid() { return mp.uid; },
   get role() { return mp.role; },
@@ -1307,7 +1324,7 @@ function submitCreate() {
   err.hidden = true;
   if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
   rememberName(name);
-  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled);
+  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled, CF.state.questionTopic);
 }
 $('createRoomBtn').addEventListener('click', submitCreate);
 $('onlineName').addEventListener('keydown', e => { if (e.key === 'Enter') submitCreate(); });

@@ -48,6 +48,20 @@
         <button class="diff-btn"        data-diff="all"    aria-pressed="false">All</button>
       </div>
     </div>
+    <div class="setting-row" role="group" aria-labelledby="topicLabel">
+      <p id="topicLabel" class="option-label">Question Type</p>
+      <div class="topic-grid">
+        <button class="topic-btn active" data-topic="all"     aria-pressed="true">All</button>
+        <button class="topic-btn"        data-topic="player"  aria-pressed="false">Players</button>
+        <button class="topic-btn"        data-topic="team"    aria-pressed="false">Teams</button>
+        <button class="topic-btn"        data-topic="league"  aria-pressed="false">Leagues</button>
+        <button class="topic-btn"        data-topic="odi"     aria-pressed="false">ODI</button>
+        <button class="topic-btn"        data-topic="t20"     aria-pressed="false">T20</button>
+        <button class="topic-btn"        data-topic="test"    aria-pressed="false">Test</button>
+        <button class="topic-btn"        data-topic="general" aria-pressed="false">General</button>
+      </div>
+      <p class="option-hint">Pick a round theme — you can switch it before any rematch.</p>
+    </div>
     <div class="setting-row" role="group" aria-labelledby="powerupsLabel">
       <p id="powerupsLabel" class="option-label">Power-ups</p>
       <div class="btn-row">
@@ -275,6 +289,20 @@
       </div>
     </div>
     <p class="final-draws">Draws: <span id="finalDraws">0</span></p>
+  </div>
+
+  <div class="card rematch-topic-card" role="group" aria-labelledby="rematchTopicLabel">
+    <p id="rematchTopicLabel" class="option-label">Next Round Question Type</p>
+    <div class="topic-grid">
+      <button class="topic-btn active" data-rematch-topic="all"     aria-pressed="true">All</button>
+      <button class="topic-btn"        data-rematch-topic="player"  aria-pressed="false">Players</button>
+      <button class="topic-btn"        data-rematch-topic="team"    aria-pressed="false">Teams</button>
+      <button class="topic-btn"        data-rematch-topic="league"  aria-pressed="false">Leagues</button>
+      <button class="topic-btn"        data-rematch-topic="odi"     aria-pressed="false">ODI</button>
+      <button class="topic-btn"        data-rematch-topic="t20"     aria-pressed="false">T20</button>
+      <button class="topic-btn"        data-rematch-topic="test"    aria-pressed="false">Test</button>
+      <button class="topic-btn"        data-rematch-topic="general" aria-pressed="false">General</button>
+    </div>
   </div>
 
   <div class="end-actions">

@@ -482,6 +482,43 @@ body::after {
   box-shadow: 0 0 12px var(--blue-glow);
 }
 
+/* Question type selector grid */
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.topic-btn {
+  min-height: 38px;
+  padding: .42rem .35rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(47, 107, 255, .45);
+  background: var(--panel-deep);
+  color: var(--text-muted);
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+.topic-btn:hover { color: var(--white); border-color: var(--gold); }
+.topic-btn.active,
+.topic-btn[aria-pressed="true"] {
+  background: var(--electric-blue);
+  color: var(--white);
+  border-color: #7cb0ff;
+  box-shadow: 0 0 12px var(--blue-glow);
+}
+
+.rematch-topic-card {
+  text-align: center;
+  padding: 1rem 1.1rem;
+}
+
+@media (max-width: 360px) {
+  .topic-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
 /* Mode selector */
 .mode-group {
   display: flex;
