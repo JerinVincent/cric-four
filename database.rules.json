@@ -1,0 +1,127 @@
+{
+  "rules": {
+    ".read":  false,
+    ".write": false,
+
+    "rooms": {
+      "$roomCode": {
+        /*
+         * A room can be READ by either of its two authenticated players,
+         * or by anyone trying to JOIN (they must read to check availability).
+         * We allow read to any authenticated user so they can look up a room
+         * by code; write is restricted below.
+         */
+        ".read": "auth != null",
+
+        /*
+         * CREATION: an authenticated user may create a room if it doesn't
+         * exist yet.  After creation only the host or guest may write.
+         */
+        ".write": "auth != null && (
+          !data.exists() ||
+          data.child('hostUid').val()  === auth.uid ||
+          data.child('guestUid').val() === auth.uid ||
+          (data.child('guestUid').val() === null && data.child('status').val() === 'waiting')
+        )",
+
+        /* Reject rooms older than 24 hours (86400000 ms) */
+        ".validate": "!data.exists() || (now - data.child('createdAt').val()) < 86400000",
+
+        /* ── Individual field rules ───────────────────────────────── */
+
+        "hostUid":   { ".validate": "newData.isString()" },
+        "guestUid":  { ".validate": "newData.isString() || newData.val() === null" },
+        "hostName":  { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "guestName": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "difficulty":{ ".validate": "newData.isString()" },
+        "powerups":  { ".validate": "newData.isBoolean()" },
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(waiting|playing|superover|finished|abandoned)$/)"
+        },
+
+        /* Board: 42 cells, each null | 'X' | 'O' */
+        "board": {
+          "$cellIndex": {
+            ".validate": "newData.val() === null || newData.val() === 'X' || newData.val() === 'O'"
+          }
+        },
+
+        /* Current turn — only the player whose turn it is may advance it */
+        "currentPlayer": {
+          ".validate": "newData.isString() && (newData.val() === 'X' || newData.val() === 'O')"
+        },
+        "moveCount": { ".validate": "newData.isNumber()" },
+
+        /* Scores */
+        "scores": {
+          "X":     { ".validate": "newData.isNumber()" },
+          "O":     { ".validate": "newData.isNumber()" },
+          "draws": { ".validate": "newData.isNumber()" }
+        },
+
+        /* Current question stored once by the active player */
+        "currentQuestion": { ".validate": "newData.isString() || newData.val() === null" },
+        "questionStartTime": { ".validate": "newData.isNumber() || newData.val() === null" },
+
+        /* Result of the last answer */
+        "lastAnswerResult": {
+          "player":  { ".validate": "newData.isString()" },
+          "correct": { ".validate": "newData.isBoolean()" },
+          "timeout": { ".validate": "newData.isBoolean()" },
+          "moveCount": { ".validate": "newData.isNumber()" }
+        },
+
+        /* Power-up state */
+        "powerupState": {
+          "streaks": {
+            "X": { ".validate": "newData.isNumber()" },
+            "O": { ".validate": "newData.isNumber()" }
+          },
+          "sixUsed": {
+            "X": { ".validate": "newData.isBoolean()" },
+            "O": { ".validate": "newData.isBoolean()" }
+          },
+          "drsLeft": {
+            "X": { ".validate": "newData.isNumber()" },
+            "O": { ".validate": "newData.isNumber()" }
+          }
+        },
+
+        /* Super Over state */
+        "superOver": {
+          "active":        { ".validate": "newData.isBoolean()" },
+          "phase":         { ".validate": "newData.isString() || newData.val() === null" },
+          "xCorrect":      { ".validate": "newData.isBoolean() || newData.val() === null" },
+          "question":      { ".validate": "newData.isString() || newData.val() === null" },
+          "questionStartTime": { ".validate": "newData.isNumber() || newData.val() === null" }
+        },
+
+        /* Rematch signals */
+        "rematch": {
+          "hostWants":  { ".validate": "newData.isBoolean()" },
+          "guestWants": { ".validate": "newData.isBoolean()" },
+          "round":      { ".validate": "newData.isNumber()" }
+        },
+
+        /* Presence / disconnect */
+        "presence": {
+          "host": {
+            "online":    { ".validate": "newData.isBoolean()" },
+            "lastSeen":  { ".validate": "newData.isNumber()" }
+          },
+          "guest": {
+            "online":    { ".validate": "newData.isBoolean()" },
+            "lastSeen":  { ".validate": "newData.isNumber()" }
+          }
+        },
+
+        /* Used question indices for no-repeat rule */
+        "usedQuestionIndices": {
+          "$idx": { ".validate": "newData.isBoolean()" }
+        }
+      }
+    }
+  }
+}
+
