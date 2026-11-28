@@ -855,7 +855,7 @@ function handleFinished(data) {
   const winner = data.winner;
   const viaSuperOver = !!(data.superOver?.winner || (data.status === 'finished' && data.superOver?.active));
 
-  document.getElementById('resultTrophy').textContent  = winner ? '🏆' : '🤝';
+  document.getElementById('resultTrophy').classList.toggle('is-draw', !winner);
   document.getElementById('resultHeading').textContent = winner ? `${CF.state.names[winner]} wins!` : "It's a Draw!";
   document.getElementById('resultSub').textContent     = winner
     ? (viaSuperOver ? 'Super Over winner — Howzat!' : 'Howzat! Brilliant cricket!')

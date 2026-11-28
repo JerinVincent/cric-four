@@ -9,7 +9,7 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="ui-upgrade.css" />
@@ -19,7 +19,10 @@
 <!-- ══════════════════════════════════════════════════════════════
      MUTE TOGGLE (always visible)
 ══════════════════════════════════════════════════════════════ -->
-<button id="muteBtn" class="mute-btn" aria-label="Toggle sound">🔊</button>
+<button id="muteBtn" class="mute-btn" aria-label="Toggle sound">
+  <svg class="ico ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
+  <svg class="ico ico-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+</button>
 <span id="connStatus" class="conn-status conn-offline">Offline</span>
 
 <!-- ══════════════════════════════════════════════════════════════
@@ -29,13 +32,11 @@
   <div class="home-hero">
     <div class="hero-balls" aria-hidden="true"><i class="ball ball-X"></i><i class="ball ball-O"></i><i class="ball ball-X"></i><i class="ball ball-O"></i></div>
     <div class="title-lockup">
+      <svg class="ico ico-lantern" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6"/><path d="M12 2v2"/><path d="M8 7h8l1 9a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3l1-9z"/><circle cx="12" cy="12" r="2"/></svg>
       <h1 class="game-title">Cric Four</h1>
-      <span class="title-props" aria-hidden="true">
-        <span class="flying-ball"><i class="ball ball-O"></i></span>
-        <span class="cricket-bat">🏏</span>
-      </span>
+      <svg class="ico ico-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
     </div>
-    <p class="tagline">Answer the cricket question to drop your ball. Get four in a row to win.</p>
+    <p class="tagline">Answer the cricket question to release your spirit orb. Connect four to claim the glade.</p>
   </div>
 
   <div class="settings card">
@@ -54,14 +55,14 @@
         <span id="homeTopicBadge" class="topic-active-badge">All / Mixed</span>
       </div>
       <div class="topic-grid">
-        <button type="button" class="topic-btn active" data-topic="all"     aria-pressed="true"><span class="topic-ico" aria-hidden="true">🎯</span><span>All</span></button>
-        <button type="button" class="topic-btn"        data-topic="player"  aria-pressed="false"><span class="topic-ico" aria-hidden="true">🧢</span><span>Players</span></button>
-        <button type="button" class="topic-btn"        data-topic="team"    aria-pressed="false"><span class="topic-ico" aria-hidden="true">🛡️</span><span>Teams</span></button>
-        <button type="button" class="topic-btn"        data-topic="league"  aria-pressed="false"><span class="topic-ico" aria-hidden="true">🏆</span><span>Leagues</span></button>
-        <button type="button" class="topic-btn"        data-topic="odi"     aria-pressed="false"><span class="topic-ico" aria-hidden="true">🏏</span><span>ODI</span></button>
-        <button type="button" class="topic-btn"        data-topic="t20"     aria-pressed="false"><span class="topic-ico" aria-hidden="true">⚡</span><span>T20</span></button>
-        <button type="button" class="topic-btn"        data-topic="test"    aria-pressed="false"><span class="topic-ico" aria-hidden="true">🎩</span><span>Test</span></button>
-        <button type="button" class="topic-btn"        data-topic="general" aria-pressed="false"><span class="topic-ico" aria-hidden="true">📘</span><span>General</span></button>
+        <button type="button" class="topic-btn active" data-topic="all"     aria-pressed="true"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg><span>All</span></button>
+        <button type="button" class="topic-btn"        data-topic="player"  aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c3 4 5 7 5 11a5 5 0 0 1-10 0c0-4 2-7 5-11z"/></svg><span>Players</span></button>
+        <button type="button" class="topic-btn"        data-topic="team"    aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg><span>Teams</span></button>
+        <button type="button" class="topic-btn"        data-topic="league"  aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 17l2-9 6 4 6-4 2 9H4z"/></svg><span>Leagues</span></button>
+        <button type="button" class="topic-btn"        data-topic="odi"     aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg><span>ODI</span></button>
+        <button type="button" class="topic-btn"        data-topic="t20"     aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>T20</span></button>
+        <button type="button" class="topic-btn"        data-topic="test"    aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 7h8l1 9a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3l1-9z"/><path d="M12 3v4"/></svg><span>Test</span></button>
+        <button type="button" class="topic-btn"        data-topic="general" aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg><span>General</span></button>
       </div>
       <p class="option-hint">Pick a round theme — you can switch it before any rematch.</p>
     </div>
@@ -110,18 +111,18 @@
 
     <div class="player-card card" id="setupPlayerX">
       <i class="ball ball-X player-icon" aria-hidden="true"></i>
-      <label for="nameX">Player 1 (Blue)</label>
+      <label for="nameX">Player 1 (Teal)</label>
       <input id="nameX" type="text" maxlength="16" placeholder="Team A" autocomplete="off" />
-      <p class="player-symbol">Ball: <i class="ball ball-X" aria-hidden="true"></i></p>
+      <p class="player-symbol">Spirit Orb: <i class="ball ball-X" aria-hidden="true"></i></p>
     </div>
 
     <div class="versus-badge" aria-hidden="true">VS</div>
 
     <div class="player-card card" id="setupPlayerO">
       <i class="ball ball-O player-icon" aria-hidden="true"></i>
-      <label for="nameO" id="nameOLabel">Player 2 (Red)</label>
+      <label for="nameO" id="nameOLabel">Player 2 (Violet)</label>
       <input id="nameO" type="text" maxlength="16" placeholder="Team B" autocomplete="off" />
-      <p class="player-symbol">Ball: <i class="ball ball-O" aria-hidden="true"></i></p>
+      <p class="player-symbol">Spirit Orb: <i class="ball ball-O" aria-hidden="true"></i></p>
     </div>
 
   </div>
@@ -213,19 +214,26 @@
   <!-- Scoreboard header -->
   <header class="scoreboard" role="banner">
     <div class="score-player score-left" id="scoreLeft">
-      <span class="helmet-avatar helmet-X" aria-hidden="true">🪖</span>
+      <span class="helmet-avatar helmet-X" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      </span>
       <span class="score-name" id="nameDisplayX">Team A</span>
       <i class="ball ball-X score-icon" aria-hidden="true"></i>
       <span class="score-num"  id="scoreX">0</span>
     </div>
 
     <div class="score-center">
-      <div class="vs-bolt" aria-hidden="true">⚡VS</div>
+      <div class="vs-bolt" aria-hidden="true">
+        <svg class="ico ico-wisp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2c3 4 5 7 5 11a5 5 0 0 1-10 0c0-4 2-7 5-11z"/></svg>
+        <span>VS</span>
+      </div>
       <div class="round-badge">R<span id="roundNum">1</span> · D:<span id="drawCount">0</span></div>
     </div>
 
     <div class="score-player score-right" id="scoreRight">
-      <span class="helmet-avatar helmet-O" aria-hidden="true">🪖</span>
+      <span class="helmet-avatar helmet-O" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>
+      </span>
       <span class="score-num"  id="scoreO">0</span>
       <i class="ball ball-O score-icon" aria-hidden="true"></i>
       <span class="score-name" id="nameDisplayO">Team B</span>
@@ -270,7 +278,9 @@
 <section id="endScreen" class="screen" aria-label="Game result">
 
   <div class="result-card card">
-    <div class="result-trophy" id="resultTrophy" aria-hidden="true">🏆</div>
+    <div class="result-trophy" id="resultTrophy" aria-hidden="true">
+      <svg class="ico ico-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18"/><path d="M5 15l-2-8 5 4 4-6 4 6 5-4-2 8H5z"/></svg>
+    </div>
     <h2 class="result-heading" id="resultHeading">Game Over!</h2>
     <p  class="result-sub"     id="resultSub">What a match!</p>
   </div>
@@ -300,21 +310,21 @@
       <span id="rematchTopicBadge" class="topic-active-badge">All / Mixed</span>
     </div>
     <div class="topic-grid">
-      <button type="button" class="topic-btn active" data-rematch-topic="all"     aria-pressed="true"><span class="topic-ico" aria-hidden="true">🎯</span><span>All</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="player"  aria-pressed="false"><span class="topic-ico" aria-hidden="true">🧢</span><span>Players</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="team"    aria-pressed="false"><span class="topic-ico" aria-hidden="true">🛡️</span><span>Teams</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="league"  aria-pressed="false"><span class="topic-ico" aria-hidden="true">🏆</span><span>Leagues</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="odi"     aria-pressed="false"><span class="topic-ico" aria-hidden="true">🏏</span><span>ODI</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="t20"     aria-pressed="false"><span class="topic-ico" aria-hidden="true">⚡</span><span>T20</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="test"    aria-pressed="false"><span class="topic-ico" aria-hidden="true">🎩</span><span>Test</span></button>
-      <button type="button" class="topic-btn"        data-rematch-topic="general" aria-pressed="false"><span class="topic-ico" aria-hidden="true">📘</span><span>General</span></button>
+      <button type="button" class="topic-btn active" data-rematch-topic="all"     aria-pressed="true"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg><span>All</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="player"  aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c3 4 5 7 5 11a5 5 0 0 1-10 0c0-4 2-7 5-11z"/></svg><span>Players</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="team"    aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/></svg><span>Teams</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="league"  aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 17l2-9 6 4 6-4 2 9H4z"/></svg><span>Leagues</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="odi"     aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg><span>ODI</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="t20"     aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><span>T20</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="test"    aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 7h8l1 9a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3l1-9z"/><path d="M12 3v4"/></svg><span>Test</span></button>
+      <button type="button" class="topic-btn"        data-rematch-topic="general" aria-pressed="false"><svg class="topic-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg><span>General</span></button>
     </div>
   </div>
 
   <div class="end-actions">
     <button id="playAgainBtn"    class="btn-primary">Play Again</button>
-    <button id="shareResultBtn"  class="btn-secondary">📋 Share Result</button>
-    <button id="homeFromEndBtn"  class="btn-ghost">🏠 Main Menu</button>
+    <button id="shareResultBtn"  class="btn-secondary"><svg class="ico btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Share Result</span></button>
+    <button id="homeFromEndBtn"  class="btn-ghost"><svg class="ico btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg><span>Main Menu</span></button>
   </div>
 
 </section>
@@ -324,7 +334,9 @@
 ══════════════════════════════════════════════════════════════ -->
 <div id="superOverOverlay" class="super-over-overlay" hidden aria-live="polite" aria-label="Super Over tiebreaker">
   <div class="super-over-box">
-    <div class="super-over-icon" aria-hidden="true">⚡</div>
+    <div class="super-over-icon" aria-hidden="true">
+      <svg class="ico ico-lantern" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 4h6"/><path d="M12 2v2"/><path d="M8 7h8l1 9a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3l1-9z"/><circle cx="12" cy="12" r="2"/></svg>
+    </div>
     <h2 class="super-over-title">Super Over!</h2>
     <p  class="super-over-sub"  id="superOverSub">Board is full — sudden death trivia!</p>
     <p  class="super-over-turn" id="superOverTurn"></p>

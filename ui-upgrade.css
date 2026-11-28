@@ -1,8 +1,8 @@
-/* ui-upgrade.css — subtle neon stadium micro-polish */
+/* ui-upgrade.css — subtle spirit forest micro-polish */
 
 .col-btn:not(:disabled):focus-visible {
-  background: rgba(47, 107, 255, .32);
-  border-color: var(--gold);
+  background: rgba(45, 226, 230, .2);
+  border-color: var(--spirit-teal);
 }
 
 .cell.disc-X:hover,

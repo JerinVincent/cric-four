@@ -168,7 +168,7 @@ document.querySelectorAll('.diff-btn[data-powerups]').forEach(btn => {
 /** Two-player mode */
 document.getElementById('twoPlayerBtn').addEventListener('click', () => {
   state.mode = 'two-player';
-  document.getElementById('nameOLabel').textContent = 'Player 2 (Red)';
+  document.getElementById('nameOLabel').textContent = 'Player 2 (Violet)';
   document.getElementById('nameO').placeholder = 'Team B';
   showScreen('setupScreen');
 });
@@ -176,7 +176,7 @@ document.getElementById('twoPlayerBtn').addEventListener('click', () => {
 /** Vs-computer mode */
 document.getElementById('vsComputerBtn').addEventListener('click', () => {
   state.mode = 'vs-computer';
-  document.getElementById('nameOLabel').textContent = 'Computer (Red)';
+  document.getElementById('nameOLabel').textContent = 'Computer (Violet)';
   document.getElementById('nameO').placeholder = 'CPU';
   showScreen('setupScreen');
 });
@@ -1063,11 +1063,11 @@ function endGame(winner) {
   if (winner) {
     state.scores[winner]++;
     playSound('bat');
-    document.getElementById('resultTrophy').textContent  = '🏆';
+    document.getElementById('resultTrophy').classList.remove('is-draw');
     document.getElementById('resultHeading').textContent = `${state.names[winner]} wins!`;
     document.getElementById('resultSub').textContent     =
       state.superOver
-        ? `Super Over winner — Howzat!`
+        ? 'Super Over winner — Howzat!'
         : winner === 'X'
           ? 'Howzat! Brilliant cricket!'
           : 'Bowled em out!';
@@ -1075,7 +1075,7 @@ function endGame(winner) {
     // This path is no longer reachable with Super Over, but kept for safety
     state.scores.draws++;
     playSound('crowd');
-    document.getElementById('resultTrophy').textContent  = '🤝';
+    document.getElementById('resultTrophy').classList.add('is-draw');
     document.getElementById('resultHeading').textContent = "It's a Draw!";
     document.getElementById('resultSub').textContent     = 'What a closely fought match!';
   }
@@ -1192,7 +1192,6 @@ function playSound(name) {
 document.getElementById('muteBtn').addEventListener('click', () => {
   state.muted = !state.muted;
   const btn = document.getElementById('muteBtn');
-  btn.textContent = state.muted ? '🔇' : '🔊';
   btn.classList.toggle('muted', state.muted);
   btn.setAttribute('aria-label', state.muted ? 'Unmute sounds' : 'Mute sounds');
 });
