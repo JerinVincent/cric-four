@@ -1,14 +1,11 @@
-/* ui-upgrade.css — subtle micro-polish layer loaded after styles.css.
-   All core layout, components, and animations live in styles.css. */
+/* ui-upgrade.css — subtle neon stadium micro-polish */
 
-/* Subtle hover lift on available board columns */
 .col-btn:not(:disabled):focus-visible {
-  background: rgba(230, 185, 77, .2);
-  color: var(--gold);
+  background: rgba(47, 107, 255, .32);
+  border-color: var(--gold);
 }
 
-/* Smooth cell highlight when hovering column button */
 .cell.disc-X:hover,
 .cell.disc-O:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.08);
 }

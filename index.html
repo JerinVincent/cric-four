@@ -27,8 +27,14 @@
 ══════════════════════════════════════════════════════════════ -->
 <section id="homeScreen" class="screen active" aria-label="Home screen">
   <div class="home-hero">
-    <div class="hero-balls" aria-hidden="true"><i class="ball ball-X"></i><i class="ball ball-X"></i><i class="ball ball-X"></i><i class="ball ball-X"></i></div>
-    <h1 class="game-title">Cric Four</h1>
+    <div class="hero-balls" aria-hidden="true"><i class="ball ball-X"></i><i class="ball ball-O"></i><i class="ball ball-X"></i><i class="ball ball-O"></i></div>
+    <div class="title-lockup">
+      <h1 class="game-title">Cric Four</h1>
+      <span class="title-props" aria-hidden="true">
+        <span class="flying-ball"><i class="ball ball-O"></i></span>
+        <span class="cricket-bat">🏏</span>
+      </span>
+    </div>
     <p class="tagline">Answer the cricket question to drop your ball. Get four in a row to win.</p>
   </div>
 
@@ -87,18 +93,18 @@
 
     <div class="player-card card" id="setupPlayerX">
       <i class="ball ball-X player-icon" aria-hidden="true"></i>
-      <label for="nameX">Player 1 (Red)</label>
+      <label for="nameX">Player 1 (Blue)</label>
       <input id="nameX" type="text" maxlength="16" placeholder="Team A" autocomplete="off" />
-      <p class="player-symbol">Disc: <strong>🔴</strong></p>
+      <p class="player-symbol">Ball: <i class="ball ball-X" aria-hidden="true"></i></p>
     </div>
 
     <div class="versus-badge" aria-hidden="true">VS</div>
 
     <div class="player-card card" id="setupPlayerO">
       <i class="ball ball-O player-icon" aria-hidden="true"></i>
-      <label for="nameO" id="nameOLabel">Player 2 (White)</label>
+      <label for="nameO" id="nameOLabel">Player 2 (Red)</label>
       <input id="nameO" type="text" maxlength="16" placeholder="Team B" autocomplete="off" />
-      <p class="player-symbol">Disc: <strong>⚪</strong></p>
+      <p class="player-symbol">Ball: <i class="ball ball-O" aria-hidden="true"></i></p>
     </div>
 
   </div>
@@ -190,17 +196,19 @@
   <!-- Scoreboard header -->
   <header class="scoreboard" role="banner">
     <div class="score-player score-left" id="scoreLeft">
+      <span class="helmet-avatar helmet-X" aria-hidden="true">🪖</span>
       <span class="score-name" id="nameDisplayX">Team A</span>
       <i class="ball ball-X score-icon" aria-hidden="true"></i>
       <span class="score-num"  id="scoreX">0</span>
     </div>
 
     <div class="score-center">
-      <div class="round-badge">Round <span id="roundNum">1</span></div>
-      <div class="draws-badge">Draws: <span id="drawCount">0</span></div>
+      <div class="vs-bolt" aria-hidden="true">⚡VS</div>
+      <div class="round-badge">R<span id="roundNum">1</span> · D:<span id="drawCount">0</span></div>
     </div>
 
     <div class="score-player score-right" id="scoreRight">
+      <span class="helmet-avatar helmet-O" aria-hidden="true">🪖</span>
       <span class="score-num"  id="scoreO">0</span>
       <i class="ball ball-O score-icon" aria-hidden="true"></i>
       <span class="score-name" id="nameDisplayO">Team B</span>

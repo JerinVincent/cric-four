@@ -131,7 +131,7 @@ document.querySelectorAll('.diff-btn[data-powerups]').forEach(btn => {
 /** Two-player mode */
 document.getElementById('twoPlayerBtn').addEventListener('click', () => {
   state.mode = 'two-player';
-  document.getElementById('nameOLabel').textContent = 'Player 2 (White)';
+  document.getElementById('nameOLabel').textContent = 'Player 2 (Red)';
   document.getElementById('nameO').placeholder = 'Team B';
   showScreen('setupScreen');
 });
@@ -139,7 +139,7 @@ document.getElementById('twoPlayerBtn').addEventListener('click', () => {
 /** Vs-computer mode */
 document.getElementById('vsComputerBtn').addEventListener('click', () => {
   state.mode = 'vs-computer';
-  document.getElementById('nameOLabel').textContent = 'Computer (White)';
+  document.getElementById('nameOLabel').textContent = 'Computer (Red)';
   document.getElementById('nameO').placeholder = 'CPU';
   showScreen('setupScreen');
 });
