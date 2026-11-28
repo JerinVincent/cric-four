@@ -839,7 +839,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "easy",
     category: "IPL",
-    topics: ["league", "t20", "team"]
+    topics: ["ipl", "t20", "team"]
   },
   {
     question: "Which IPL team is known as the 'Men in Yellow' or 'Whistle Podu'?",
@@ -847,7 +847,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "easy",
     category: "IPL",
-    topics: ["league", "t20", "team"]
+    topics: ["ipl", "t20", "team"]
   },
   {
     question: "Who won the Orange Cap (most runs) in the 2016 IPL season with a record 973 runs?",
@@ -855,7 +855,7 @@ const QUESTION_BANK = [
     answerIndex: 2,
     difficulty: "easy",
     category: "IPL",
-    topics: ["league", "t20", "player"]
+    topics: ["ipl", "t20", "player"]
   },
   {
     question: "Which IPL franchise won the 2022 IPL title in its very first season?",
@@ -863,7 +863,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "easy",
     category: "IPL",
-    topics: ["league", "t20", "team"]
+    topics: ["ipl", "t20", "team"]
   },
   {
     question: "Which Australian T20 league is abbreviated as the 'BBL'?",
@@ -871,7 +871,7 @@ const QUESTION_BANK = [
     answerIndex: 0,
     difficulty: "easy",
     category: "Stadiums and trivia",
-    topics: ["league", "t20"]
+    topics: ["t20", "general"]
   },
   {
     question: "Which franchise T20 league is played in the Caribbean?",
@@ -879,7 +879,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "easy",
     category: "Stadiums and trivia",
-    topics: ["league", "t20"]
+    topics: ["t20", "general"]
   },
   {
     question: "Which IPL franchise was previously named 'Kings XI Punjab'?",
@@ -887,7 +887,7 @@ const QUESTION_BANK = [
     answerIndex: 0,
     difficulty: "easy",
     category: "IPL",
-    topics: ["league", "t20", "team"]
+    topics: ["ipl", "t20", "team"]
   },
   {
     question: "Who captained Kolkata Knight Riders to their IPL titles in 2012 and 2014?",
@@ -895,7 +895,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "medium",
     category: "IPL",
-    topics: ["league", "t20", "player"]
+    topics: ["ipl", "t20", "player"]
   },
   {
     question: "Who hit the fastest century in IPL history (off 30 balls, against Pune Warriors in 2013)?",
@@ -903,7 +903,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "medium",
     category: "IPL",
-    topics: ["league", "t20", "player"]
+    topics: ["ipl", "t20", "player"]
   },
   {
     question: "Which Pakistani T20 league is known as the 'PSL'?",
@@ -911,7 +911,7 @@ const QUESTION_BANK = [
     answerIndex: 0,
     difficulty: "easy",
     category: "Stadiums and trivia",
-    topics: ["league", "t20"]
+    topics: ["t20", "general"]
   },
   {
     question: "In the IPL, what colour cap is awarded to the tournament's leading wicket-taker?",
@@ -919,7 +919,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "easy",
     category: "IPL",
-    topics: ["league", "t20", "general"]
+    topics: ["ipl", "t20", "general"]
   },
   {
     question: "Which team won back-to-back IPL titles in 2010 and 2011?",
@@ -927,7 +927,7 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "medium",
     category: "IPL",
-    topics: ["league", "t20", "team"]
+    topics: ["ipl", "t20", "team"]
   },
   {
     question: "Which defunct IPL franchise won the 2009 IPL season in South Africa?",
@@ -935,7 +935,127 @@ const QUESTION_BANK = [
     answerIndex: 1,
     difficulty: "hard",
     category: "IPL",
-    topics: ["league", "t20", "team"]
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Who was the first Indian player to win the Orange Cap in IPL history (2010)?",
+    options: ["Virender Sehwag", "Sachin Tendulkar", "Gautam Gambhir", "Suresh Raina"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL team did MS Dhoni captain in 2016 and 2017 while Chennai Super Kings were suspended?",
+    options: ["Gujarat Lions", "Rising Pune Supergiant", "Sunrisers Hyderabad", "Delhi Daredevils"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["ipl", "t20", "player", "team"]
+  },
+  {
+    question: "Who was the most expensive player bought at the inaugural 2008 IPL player auction?",
+    options: ["Andrew Symonds", "MS Dhoni", "Sanath Jayasuriya", "Brett Lee"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL franchise plays its home matches at the M. Chinnaswamy Stadium?",
+    options: ["Sunrisers Hyderabad", "Royal Challengers Bangalore", "Chennai Super Kings", "Rajasthan Royals"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Who scored 158* for Kolkata Knight Riders in the very first IPL match in April 2008?",
+    options: ["Chris Gayle", "Brendon McCullum", "Sourav Ganguly", "Ricky Ponting"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which bowler won the first ever Purple Cap in the 2008 IPL season?",
+    options: ["Shane Warne", "Sohail Tanvir", "Sreesanth", "RP Singh"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL team won their first IPL title in 2013 under Rohit Sharma's captaincy?",
+    options: ["Kolkata Knight Riders", "Mumbai Indians", "Rajasthan Royals", "Sunrisers Hyderabad"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Who was the first bowler to take a hat-trick in IPL history (2008, for Chennai Super Kings)?",
+    options: ["Lakshmipathy Balaji", "Amit Mishra", "Makhaya Ntini", "Harbhajan Singh"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL franchise is nicknamed the 'Halla Bol' or 'Pink Army'?",
+    options: ["Punjab Kings", "Rajasthan Royals", "Gujarat Titans", "Lucknow Super Giants"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Which two teams played the famous 2020 IPL match that went to TWO Super Overs in Dubai?",
+    options: ["Mumbai Indians and Kings XI Punjab", "Delhi Capitals and Sunrisers Hyderabad", "RCB and CSK", "KKR and Rajasthan Royals"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Who was the first player to score 5,000 runs in IPL history?",
+    options: ["Virat Kohli", "Suresh Raina", "Rohit Sharma", "David Warner"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL team posted the lowest team total in IPL history (49 all out in 2017)?",
+    options: ["Delhi Daredevils", "Royal Challengers Bangalore", "Kolkata Knight Riders", "Kings XI Punjab"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Who won the 2023 IPL final in a last-ball thriller against Gujarat Titans?",
+    options: ["Mumbai Indians", "Chennai Super Kings", "Lucknow Super Giants", "Rajasthan Royals"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Which IPL franchise won the title in 2019 and 2020 back-to-back?",
+    options: ["Chennai Super Kings", "Mumbai Indians", "Kolkata Knight Riders", "Sunrisers Hyderabad"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "IPL",
+    topics: ["ipl", "t20", "team"]
+  },
+  {
+    question: "Which bowler holds the record for the best bowling figures in an IPL match (6/12 for Mumbai Indians in 2019)?",
+    options: ["Jasprit Bumrah", "Alzarri Joseph", "Lasith Malinga", "Sohail Tanvir"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
   },
   {
     question: "In T20 International cricket, how many overs does each side bowl in a standard innings?",
@@ -1071,7 +1191,7 @@ const QUESTION_BANK = [
     answerIndex: 2,
     difficulty: "medium",
     category: "Stadiums and trivia",
-    topics: ["general", "league"]
+    topics: ["general", "ipl"]
   },
   {
     question: "In T20 cricket, what does a bowler's 'economy rate' measure?",
@@ -1090,7 +1210,7 @@ const TOPIC_LABELS = {
   all:     'All / Mixed',
   player:  'Players',
   team:    'Teams',
-  league:  'Leagues',
+  ipl:     'IPL',
   odi:     'ODI',
   t20:     'T20',
   test:    'Test',
@@ -1110,11 +1230,11 @@ function inferQuestionTopics(q) {
   const cat  = (q.category || '').toLowerCase();
   const tags = new Set();
 
-  if (cat === 'ipl' || /\bipl\b|league|bbl|psl|cpl|blast|super kings|mumbai indians|royal challengers|royals|knight riders|capitals|sunrisers/.test(text)) {
-    tags.add('league');
+  if (cat === 'ipl' || /\bipl\b|super kings|mumbai indians|royal challengers|rajasthan royals|knight riders|delhi capitals|delhi daredevils|sunrisers|orange cap|purple cap/.test(text)) {
+    tags.add('ipl');
     tags.add('t20');
   }
-  if (/\bt20\b|twenty20|powerplay/.test(text)) tags.add('t20');
+  if (/\bt20\b|twenty20|powerplay|bbl|psl|cpl|blast/.test(text)) tags.add('t20');
   if (/\bodi\b|one day|50 overs|world cup/.test(text) && !/\bt20\b|twenty20/.test(text)) tags.add('odi');
   if (cat === 'test records' || /\btest\b|ashes|innings|bradman|follow-on|boxing day/.test(text)) tags.add('test');
   if (cat === 'legendary players' || /^who\b|batsman|bowler|captain|cricketer|player/.test(text)) tags.add('player');
@@ -1132,15 +1252,16 @@ function inferQuestionTopics(q) {
  * @returns {object[]}
  */
 function getFilteredQuestions(difficulty = 'all', topic = 'all') {
+  const normalizedTopic = topic === 'league' ? 'ipl' : topic;
   let pool = difficulty === 'all'
     ? [...QUESTION_BANK]
     : QUESTION_BANK.filter(q => q.difficulty === difficulty);
 
-  if (topic && topic !== 'all') {
-    const byTopic = pool.filter(q => inferQuestionTopics(q).includes(topic));
+  if (normalizedTopic && normalizedTopic !== 'all') {
+    const byTopic = pool.filter(q => inferQuestionTopics(q).includes(normalizedTopic));
     if (byTopic.length > 0) return byTopic;
     // Fallback to all difficulties for the chosen topic before falling back to full pool
-    const anyDiffTopic = QUESTION_BANK.filter(q => inferQuestionTopics(q).includes(topic));
+    const anyDiffTopic = QUESTION_BANK.filter(q => inferQuestionTopics(q).includes(normalizedTopic));
     if (anyDiffTopic.length > 0) return anyDiffTopic;
   }
 
