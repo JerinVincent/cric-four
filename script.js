@@ -271,6 +271,7 @@ function buildCellGrid() {
       cell.setAttribute('aria-rowindex', r + 1);
       cell.setAttribute('aria-colindex', c + 1);
       cell.setAttribute('aria-label', `Row ${r + 1}, Col ${c + 1}, empty`);
+      cell.addEventListener('click', () => handleColClick(c));
       board.appendChild(cell);
     }
   }
@@ -1191,6 +1192,9 @@ function updateScoreboard() {
   document.getElementById('scoreO').textContent       = state.scores.O;
   document.getElementById('drawCount').textContent    = state.scores.draws;
   document.getElementById('roundNum').textContent     = state.round;
+  const online = state.mode === 'online';
+  document.getElementById('scoreLeft').dataset.you  = String(online && state.playerSlot === 'X');
+  document.getElementById('scoreRight').dataset.you = String(online && state.playerSlot === 'O');
 }
 
 function switchPlayer() {
@@ -1205,7 +1209,12 @@ function switchPlayer() {
 
 function updateTurnIndicator() {
   const player = state.currentPlayer;
-  document.getElementById('turnIcon').textContent = SYMBOLS[player];
+  const icon = document.getElementById('turnIcon');
+  icon.textContent = '';
+  icon.className = `ball ball-${player}`;
+  document.getElementById('boardWrapper').dataset.turn = player;
+  document.getElementById('scoreLeft').classList.toggle('is-turn', player === 'X');
+  document.getElementById('scoreRight').classList.toggle('is-turn', player === 'O');
   document.getElementById('turnText').textContent = `${state.names[player]}'s turn`;
 
   const indicator = document.getElementById('turnIndicator');

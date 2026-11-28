@@ -74,6 +74,8 @@ const mp = {
   superOverPostScheduled: false,
   currentMoveCount: 0,      // local move counter, matched against DB
   pendingQuestion: null,    // question object pending DB write
+  pendingJoinCode: null,    // room awaiting the guest's name
+  leaving: false,           // this client is leaving; ignore its own abandon write
 };
 
 /* ═══════════════════════════════════════════════════════════════
@@ -139,60 +141,59 @@ async function createRoom(displayName, difficulty, powerupsOn) {
   showLobbyScreen(code, 'host', displayName);
 }
 
-/** Join an existing room as guest. */
+/** Join an existing room as guest. Without a name, opens the name screen instead of claiming a seat. */
 async function joinRoom(code, displayName) {
-  if (!mp.uid) { showOnlineError('Not signed in yet. Please wait.'); return; }
+  if (!mp.uid) { joinFail('Not signed in yet. Please wait.'); return; }
+  const cleanCode = normalizeRoomCode(code);
+  if (!cleanCode) { joinFail('Enter a room code first.'); return; }
+  const roomRef = ref(db, `rooms/${cleanCode}`);
 
-  const cleanCode = code.trim().toUpperCase();
-  const roomRef   = ref(db, `rooms/${cleanCode}`);
-  const snap      = await get(roomRef);
+  let snap;
+  try { snap = await get(roomRef); }
+  catch (_) { joinFail('Could not reach the room. Check your connection.'); return; }
 
   if (!snap.exists()) {
     if (savedRoomCode() === cleanCode) forgetRoom();
-    showOnlineError('Room not found. Check the code and try again.');
+    joinFail('Room not found. Check the code and try again.');
     return;
   }
-
   const data = snap.val();
 
-  // Host refresh and guest refresh both land here — never claim a second seat.
+  // Host refresh and guest refresh both land here: never claim a second seat.
   if (data.hostUid === mp.uid || (data.guestUid && data.guestUid === mp.uid)) {
     await rejoinRoom(cleanCode, data);
     return;
   }
 
   if (data.status !== 'waiting') {
-    if (data.status === 'finished' || data.status === 'abandoned') {
-      showOnlineError('That room has already finished.');
-    } else if (data.guestUid) {
-      showOnlineError('Room is full. Ask the host to create a new room.');
-    } else {
-      showOnlineError('Room is not accepting players right now.');
-    }
+    if (data.status === 'finished' || data.status === 'abandoned') joinFail('That room has already finished.');
+    else if (data.guestUid) joinFail('Room is full. Ask the host to create a new room.');
+    else joinFail('Room is not accepting players right now.');
     return;
   }
-
   if ((Date.now() - data.createdAt) > 86_400_000) {
-    showOnlineError('Room has expired (over 24 hours old).');
+    joinFail('Room has expired (over 24 hours old).');
     return;
   }
 
-  // Claim the guest slot atomically so two joiners cannot both become guest.
-  const claim = await runTransaction(roomRef, current => {
-    if (!current) return current;
-    if (current.status !== 'waiting' || current.guestUid) return;
-    if (current.hostUid === mp.uid) return;
-    return {
-      ...current,
-      guestUid:  mp.uid,
-      guestName: displayName || 'Guest',
-      status:    'playing'
-    };
-  });
+  // A new player must tell us who they are before taking a seat.
+  const name = (displayName || '').trim().slice(0, 16);
+  if (!name) { openJoinName(cleanCode, data); return; }
+  rememberName(name);
+
+  let claim;
+  try {
+    claim = await runTransaction(roomRef, current => {
+      if (!current) return current;
+      if (current.status !== 'waiting' || current.guestUid) return;
+      if (current.hostUid === mp.uid) return;
+      return { ...current, guestUid: mp.uid, guestName: name, status: 'playing' };
+    });
+  } catch (_) { joinFail('Could not join. Check your connection and try again.'); return; }
 
   const claimed = claim.committed ? claim.snapshot.val() : null;
   if (!claimed || claimed.guestUid !== mp.uid) {
-    showOnlineError('Could not join — the room may be full.');
+    joinFail('Could not join. The room may be full.');
     return;
   }
 
@@ -201,10 +202,22 @@ async function joinRoom(code, displayName) {
   mp.playerSlot = 'O';
   mp.roomRef    = roomRef;
   rememberRoom(cleanCode);
+  clearRoomParam();
 
   setupPresence();
   attachRoomListeners();
-  showLobbyScreen(cleanCode, 'guest', displayName || claimed.guestName || 'Guest');
+  showLobbyScreen(cleanCode, 'guest', name);
+}
+
+/** Silent restore after a refresh: only re-enter rooms this browser already belongs to. */
+async function tryRejoin(code) {
+  try {
+    const snap = await get(ref(db, `rooms/${code}`));
+    const d = snap.val();
+    const mine = d && (d.hostUid === mp.uid || d.guestUid === mp.uid);
+    if (!mine || d.status === 'abandoned') { forgetRoom(); return; }
+    await rejoinRoom(code, d);
+  } catch (_) {}
 }
 
 /** Rejoin a room mid-game (page refresh). */
@@ -509,6 +522,7 @@ async function requestRematch() {
 async function leaveRoom() {
   if (!mp.roomRef) return;
   clearDisconnectTimeout();
+  mp.leaving = true;
   await update(mp.roomRef, { status: 'abandoned' });
   detachAllListeners();
   mp.roomRef   = null;
@@ -520,6 +534,7 @@ async function leaveRoom() {
   mp.answerInFlight = false;
   mp.superOverPostScheduled = false;
   forgetRoom();
+  mp.leaving = false;
   updateConnectionStatus('offline');
   CF.showScreen('homeScreen');
 }
@@ -551,7 +566,19 @@ function detachAllListeners() {
 /** Master renderer — called every time the DB snapshot changes. */
 function renderFromDB(data) {
   updateConnectionStatus('connected');
+  if (mp.leaving) return;
   mp.currentMoveCount = data.moveCount || 0;
+  CF.state.round = data.rematch?.round || 1;
+
+  // Rematch accepted: bring both players back to the board.
+  if ((data.status === 'playing' || data.status === 'superover') &&
+      document.getElementById('endScreen').classList.contains('active')) {
+    const again = document.getElementById('playAgainBtn');
+    again.disabled = false;
+    again.textContent = 'Play again';
+    CF.startOnlineRound(data, mp.playerSlot);
+    CF.showScreen('gameScreen');
+  }
 
   // Sync local game state from DB
   const board = boardFromDB(data.board);
@@ -839,6 +866,11 @@ function handleFinished(data) {
 }
 
 function watchRematch(data) {
+  const btn = document.getElementById('playAgainBtn');
+  const mine   = mp.role === 'host' ? data.rematch?.hostWants  : data.rematch?.guestWants;
+  const theirs = mp.role === 'host' ? data.rematch?.guestWants : data.rematch?.hostWants;
+  btn.disabled = !!mine;
+  btn.textContent = mine ? 'Waiting for opponent…' : theirs ? 'Accept rematch' : 'Request rematch';
   if (data.rematch?.hostWants && data.rematch?.guestWants) {
     // Both agreed — reset for new round
     if (mp.role === 'host') resetRoomForRematch(data);
@@ -938,40 +970,40 @@ function hideDisconnectBanner() {
 
 function showLobbyScreen(code, role, name) {
   CF.showScreen('onlineLobbyScreen');
+  const $id = id => document.getElementById(id);
+  $id('lobbyRoomCode').textContent = code;
+  $id('lobbyInviteLink').value = `${location.origin}${location.pathname}?room=${code}`;
+  $id('invitePanel').hidden = role !== 'host';
+  $id('lobbyStartBtn').hidden = true;
+  $id('seatHostName').textContent  = role === 'host' ? name : '…';
+  $id('seatHostTag').textContent   = role === 'host' ? 'You' : '';
+  $id('seatGuestName').textContent = role === 'guest' ? name : 'Waiting for a player…';
+  $id('seatGuestTag').textContent  = role === 'guest' ? 'You' : '';
+  $id('seatGuest').classList.toggle('waiting', role === 'host');
+  $id('lobbyWaitMsg').textContent  = role === 'host' ? 'Send the code or link to your opponent.' : 'Joined. Starting…';
 
-  document.getElementById('lobbyRoomCode').textContent  = code;
-  document.getElementById('lobbyRole').textContent      = role === 'host' ? '🔴 Red (goes first)' : '⚪ White';
-  document.getElementById('lobbyYourName').textContent  = name;
-
-  // Invite link
-  const url = `${location.origin}${location.pathname}?room=${code}`;
-  document.getElementById('lobbyInviteLink').value = url;
-
-  if (role === 'host') {
-    document.getElementById('lobbyWaitMsg').textContent = 'Waiting for opponent to join…';
-    document.getElementById('lobbyStartBtn').hidden = true;
-  } else {
-    document.getElementById('lobbyWaitMsg').textContent = 'Joined! Waiting for host to start…';
-    document.getElementById('lobbyStartBtn').hidden = true;
-  }
-
-  // Watch for guest joining
-  const lobbyRef = ref(db, `rooms/${code}`);
-  const unsub = onValue(lobbyRef, snap => {
+  let started = false, latest = null, unsub = null;
+  unsub = onValue(ref(db, `rooms/${code}`), snap => {
     const d = snap.val();
     if (!d) return;
+    latest = d;
+    if (d.hostName) $id('seatHostName').textContent = d.hostName;
     if (d.guestName) {
-      document.getElementById('lobbyOpponentName').textContent = `Opponent: ${d.guestName}`;
+      $id('seatGuestName').textContent = d.guestName;
+      $id('seatGuest').classList.remove('waiting');
+      if (role === 'host') $id('lobbyWaitMsg').textContent = `${d.guestName} joined. Starting…`;
     }
-    if (d.status === 'playing') {
-      unsub();
-      // Set up game on both clients
-      CF.startOnlineRound(d, mp.playerSlot);
-      CF.showScreen('gameScreen');
-      setupLeaveButton();
+    if (d.status === 'playing' && !started) {
+      started = true;
+      setTimeout(() => {
+        unsub?.();
+        CF.startOnlineRound(latest, mp.playerSlot);
+        CF.showScreen('gameScreen');
+        setupLeaveButton();
+      }, role === 'host' ? 1400 : 700);
     }
   });
-  mp.listeners.push({ unsub });
+  mp.listeners.push({ unsub: () => unsub?.() });
 }
 
 function setupLeaveButton() {
@@ -1129,15 +1161,58 @@ function showToastFromMP(msg, duration = 2500) {
    AUTO-JOIN FROM URL PARAM
 ═══════════════════════════════════════════════════════════════ */
 
-function checkURLRoomParam() {
-  const params = new URLSearchParams(location.search);
-  const code   = params.get('room');
-  if (!code) return null;
-  const input = document.getElementById('joinRoomCodeInput');
-  if (input) input.value = code.toUpperCase();
-  document.getElementById('playOnlineBtn')?.click();
-  setTimeout(() => document.getElementById('joinRoomSection')?.scrollIntoView(), 300);
-  return code.toUpperCase();
+function roomFromURL() {
+  const code = new URLSearchParams(location.search).get('room');
+  return code ? normalizeRoomCode(code) : null;
+}
+
+function clearRoomParam() {
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has('room')) { u.searchParams.delete('room'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  } catch (_) {}
+}
+
+/** Accepts "abc123" or a full invite link; returns an upper-case code with only valid characters. */
+function normalizeRoomCode(raw) {
+  let s = String(raw || '').trim();
+  const fromLink = s.match(/[?&]room=([^&#\s]+)/i);
+  if (fromLink) s = fromLink[1];
+  return s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}
+
+const NAME_LS_KEY = 'cricFour_playerName';
+function rememberName(n) { try { localStorage.setItem(NAME_LS_KEY, n); } catch (_) {} }
+function savedName() { try { return localStorage.getItem(NAME_LS_KEY) || ''; } catch (_) { return ''; } }
+
+/* ── Join flow: the guest always lands on a name screen ─────── */
+function joinFail(msg) {
+  const screen = document.getElementById('joinNameScreen');
+  if (screen?.classList.contains('active')) {
+    const err = document.getElementById('joinNameError');
+    err.textContent = msg; err.hidden = false;
+    document.getElementById('joinConfirmBtn').disabled = false;
+  } else showOnlineError(msg);
+}
+
+/** Show the name screen immediately (before auth finishes) so invite links never feel stuck. */
+function showJoinPending(code) {
+  mp.pendingJoinCode = code;
+  document.getElementById('joinNameCode').textContent = code;
+  document.getElementById('joinHostLine').textContent = 'Looking up room…';
+  document.getElementById('joinNameError').hidden = true;
+  document.getElementById('joinConfirmBtn').disabled = true;
+  const input = document.getElementById('joinNameInput');
+  if (!input.value) input.value = savedName();
+  CF.showScreen('joinNameScreen');
+}
+
+function openJoinName(code, data) {
+  showJoinPending(code);
+  document.getElementById('joinHostLine').textContent = `${data.hostName || 'The host'} is waiting for you.`;
+  document.getElementById('joinConfirmBtn').disabled = false;
+  const input = document.getElementById('joinNameInput');
+  input.focus(); input.select();
 }
 
 function rememberRoom(code) {
@@ -1164,9 +1239,11 @@ onAuthStateChanged(auth, user => {
   if (user) {
     mp.uid = user.uid;
     updateConnectionStatus('connected');
-    const urlCode = checkURLRoomParam();
-    const code = urlCode || savedRoomCode();
-    if (code && !mp.roomRef) joinRoom(code);
+    const urlCode = roomFromURL();
+    if (!mp.roomRef) {
+      if (urlCode) joinRoom(urlCode);
+      else if (savedRoomCode()) tryRejoin(savedRoomCode());
+    }
   } else {
     mp.uid = null;
     updateConnectionStatus('offline');
@@ -1200,24 +1277,66 @@ window.MP = {
 ═══════════════════════════════════════════════════════════════ */
 
 const $ = id => document.getElementById(id);
-const onlineName = () => ($('onlineName').value.trim() || 'Player').slice(0, 16);
+const nameInput = () => ($('onlineName').value.trim()).slice(0, 16);
 
 $('playOnlineBtn').addEventListener('click', async () => {
   CF.showScreen('onlineSetupScreen');
+  showTab('create');
   if (!mp.uid) await initOnlineMode();
 });
 
-$('createRoomBtn').addEventListener('click', () => {
+$('onlineName').value = savedName();
+
+function showTab(which) {
+  const create = which === 'create';
+  $('createPanel').hidden = !create;
+  $('joinRoomSection').hidden = create;
+  $('tabCreate').classList.toggle('active', create);
+  $('tabJoin').classList.toggle('active', !create);
+  $('tabCreate').setAttribute('aria-selected', String(create));
+  $('tabJoin').setAttribute('aria-selected', String(!create));
+  (create ? $('onlineName') : $('joinRoomCodeInput')).focus();
+}
+$('tabCreate').addEventListener('click', () => showTab('create'));
+$('tabJoin').addEventListener('click', () => showTab('join'));
+
+function submitCreate() {
+  const name = nameInput();
+  const err = $('createError');
+  if (!name) { err.textContent = 'Enter your name to create a room.'; err.hidden = false; $('onlineName').focus(); return; }
+  err.hidden = true;
   if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
-  createRoom(onlineName(), CF.state.difficulty, CF.state.powerupsEnabled);
+  rememberName(name);
+  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled);
+}
+$('createRoomBtn').addEventListener('click', submitCreate);
+$('onlineName').addEventListener('keydown', e => { if (e.key === 'Enter') submitCreate(); });
+
+function submitFindRoom() {
+  const code = normalizeRoomCode($('joinRoomCodeInput').value);
+  if (code.length < 6) { showOnlineError('Room codes have 6 characters.'); return; }
+  if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
+  joinRoom(code); // no name yet: opens the name screen
+}
+$('joinRoomBtn').addEventListener('click', submitFindRoom);
+$('joinRoomCodeInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitFindRoom(); });
+$('joinRoomCodeInput').addEventListener('input', e => {
+  const v = normalizeRoomCode(e.target.value);
+  e.target.value = v;
 });
 
-$('joinRoomBtn').addEventListener('click', () => {
-  const code = $('joinRoomCodeInput').value.trim();
-  if (!code) { showOnlineError('Enter a room code first.'); return; }
-  if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
-  joinRoom(code, onlineName());
-});
+async function submitJoinName() {
+  const name = $('joinNameInput').value.trim().slice(0, 16);
+  const err = $('joinNameError');
+  if (!name) { err.textContent = 'Enter your name to join.'; err.hidden = false; $('joinNameInput').focus(); return; }
+  err.hidden = true;
+  $('joinConfirmBtn').disabled = true;
+  await joinRoom(mp.pendingJoinCode, name);
+  if (!mp.roomRef) $('joinConfirmBtn').disabled = false;
+}
+$('joinConfirmBtn').addEventListener('click', submitJoinName);
+$('joinNameInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('joinConfirmBtn').disabled) submitJoinName(); });
+$('joinCancelBtn').addEventListener('click', () => { clearRoomParam(); CF.showScreen('homeScreen'); });
 
 $('onlineBackBtn').addEventListener('click', () => CF.showScreen('homeScreen'));
 
@@ -1270,5 +1389,8 @@ $('lobbyLeaveBtn').addEventListener('click', () => {
   if (mp.roomRef) leaveRoom(); else CF.showScreen('homeScreen');
 });
 
-// Shared invite link (?room=CODE): sign in straight away so the join screen is ready
-if (new URLSearchParams(location.search).get('room')) initOnlineMode();
+// Shared invite link (?room=CODE): show the name screen right away, sign in behind it
+{
+  const code = roomFromURL();
+  if (code) { showJoinPending(code); initOnlineMode(); }
+}
