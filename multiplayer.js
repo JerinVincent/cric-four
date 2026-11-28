@@ -1222,12 +1222,48 @@ $('joinRoomBtn').addEventListener('click', () => {
 $('onlineBackBtn').addEventListener('click', () => CF.showScreen('homeScreen'));
 
 $('copyInviteBtn').addEventListener('click', async () => {
+  const link = $('lobbyInviteLink').value;
   try {
-    await navigator.clipboard.writeText($('lobbyInviteLink').value);
+    await navigator.clipboard.writeText(link);
     showToastFromMP('Invite link copied!');
   } catch {
     $('lobbyInviteLink').select();
+    showToastFromMP('Invite link selected — press and hold to copy');
   }
+});
+
+$('shareInviteBtn').addEventListener('click', async () => {
+  const link = $('lobbyInviteLink').value;
+  const code = mp.roomCode || $('lobbyRoomCode').textContent;
+  const shareData = {
+    title: 'Join my Cric Four match',
+    text: `🏏 Join my Cric Four room: ${code}`,
+    url: link
+  };
+
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      showToastFromMP('Invite shared!');
+    } catch (error) {
+      if (error?.name !== 'AbortError') showToastFromMP('Sharing unavailable — use Copy link');
+    }
+  } else {
+    try {
+      await navigator.clipboard.writeText(link);
+      showToastFromMP('Invite link copied!');
+    } catch {
+      $('lobbyInviteLink').select();
+      showToastFromMP('Invite link selected — press and hold to copy');
+    }
+  }
+});
+
+$('whatsappInviteBtn').addEventListener('click', () => {
+  const link = $('lobbyInviteLink').value;
+  const code = mp.roomCode || $('lobbyRoomCode').textContent;
+  const message = encodeURIComponent(`🏏 Join my Cric Four match!\nRoom code: ${code}\n${link}`);
+  window.open(`https://wa.me/?text=${message}`, '_blank', 'noopener,noreferrer');
 });
 
 $('lobbyLeaveBtn').addEventListener('click', () => {

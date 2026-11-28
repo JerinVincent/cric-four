@@ -157,14 +157,31 @@
   <h2 class="section-title">Lobby</h2>
 
   <div class="card online-card lobby-card">
-    <p>Room code</p>
+    <div class="lobby-kicker">Private match</div>
+    <p class="lobby-code-label">Room code</p>
     <p id="lobbyRoomCode" class="lobby-code">------</p>
-    <p>You: <strong id="lobbyYourName"></strong> — <span id="lobbyRole"></span></p>
-    <p id="lobbyOpponentName"></p>
-    <p id="lobbyWaitMsg"></p>
-    <input id="lobbyInviteLink" type="text" readonly />
-    <button id="copyInviteBtn" class="btn-secondary">📋 Copy invite link</button>
-    <button id="lobbyStartBtn" class="btn-primary" hidden>Start</button>
+
+    <div class="lobby-player-row">
+      <div class="lobby-player"><span class="lobby-avatar">YOU</span><strong id="lobbyYourName"></strong></div>
+      <span id="lobbyRole" class="lobby-role"></span>
+    </div>
+
+    <p id="lobbyOpponentName" class="lobby-opponent waiting"></p>
+    <p id="lobbyWaitMsg" class="lobby-wait"></p>
+
+    <div class="invite-panel">
+      <label for="lobbyInviteLink">Invite link</label>
+      <div class="invite-link-row">
+        <input id="lobbyInviteLink" type="text" readonly aria-label="Room invite link" />
+        <button id="copyInviteBtn" class="icon-btn" type="button" aria-label="Copy invite link">📋</button>
+      </div>
+      <div class="share-actions">
+        <button id="shareInviteBtn" class="share-btn share-primary" type="button">↗ Share link</button>
+        <button id="whatsappInviteBtn" class="share-btn whatsapp-btn" type="button">● WhatsApp</button>
+      </div>
+    </div>
+
+    <button id="lobbyStartBtn" class="btn-primary" hidden>Start Match</button>
   </div>
 
   <button id="lobbyLeaveBtn" class="btn-ghost">Leave</button>
