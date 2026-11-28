@@ -118,6 +118,12 @@ document.querySelectorAll('.diff-btn[data-diff]').forEach(btn => {
 
 /** Question type buttons (Home + Rematch) */
 function syncTopicButtons() {
+  const label = (typeof TOPIC_LABELS !== 'undefined' && TOPIC_LABELS[state.questionTopic]) || 'All / Mixed';
+  const homeBadge    = document.getElementById('homeTopicBadge');
+  const rematchBadge = document.getElementById('rematchTopicBadge');
+  if (homeBadge)    homeBadge.textContent    = label;
+  if (rematchBadge) rematchBadge.textContent = label;
+
   document.querySelectorAll('.topic-btn[data-topic], .topic-btn[data-rematch-topic]').forEach(btn => {
     const val = btn.dataset.topic || btn.dataset.rematchTopic;
     const isActive = val === state.questionTopic;
@@ -126,21 +132,24 @@ function syncTopicButtons() {
   });
 }
 
-document.querySelectorAll('.topic-btn[data-topic]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.questionTopic = btn.dataset.topic;
+document.addEventListener('click', e => {
+  const homeBtn = e.target.closest('.topic-btn[data-topic]');
+  if (homeBtn) {
+    state.questionTopic = homeBtn.dataset.topic;
     syncTopicButtons();
-  });
-});
+    return;
+  }
 
-document.querySelectorAll('.topic-btn[data-rematch-topic]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.questionTopic = btn.dataset.rematchTopic;
+  const rematchBtn = e.target.closest('.topic-btn[data-rematch-topic]');
+  if (rematchBtn) {
+    state.questionTopic = rematchBtn.dataset.rematchTopic;
     syncTopicButtons();
+    const label = (typeof TOPIC_LABELS !== 'undefined' && TOPIC_LABELS[state.questionTopic]) || state.questionTopic;
+    showToast(`Next round: ${label}`, 1800);
     if (state.mode === 'online' && window.MP?.setRematchTopic) {
       window.MP.setRematchTopic(state.questionTopic);
     }
-  });
+  }
 });
 
 /** Power-ups toggle */
