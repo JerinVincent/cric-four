@@ -1194,3 +1194,45 @@ window.MP = {
   get roomCode()   { return mp.roomCode; }
 };
 
+
+/* ═══════════════════════════════════════════════════════════════
+   UI WIRING — connects the home / online screens to the functions above
+═══════════════════════════════════════════════════════════════ */
+
+const $ = id => document.getElementById(id);
+const onlineName = () => ($('onlineName').value.trim() || 'Player').slice(0, 16);
+
+$('playOnlineBtn').addEventListener('click', async () => {
+  CF.showScreen('onlineSetupScreen');
+  if (!mp.uid) await initOnlineMode();
+});
+
+$('createRoomBtn').addEventListener('click', () => {
+  if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
+  createRoom(onlineName(), CF.state.difficulty, CF.state.powerupsEnabled);
+});
+
+$('joinRoomBtn').addEventListener('click', () => {
+  const code = $('joinRoomCodeInput').value.trim();
+  if (!code) { showOnlineError('Enter a room code first.'); return; }
+  if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
+  joinRoom(code, onlineName());
+});
+
+$('onlineBackBtn').addEventListener('click', () => CF.showScreen('homeScreen'));
+
+$('copyInviteBtn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('lobbyInviteLink').value);
+    showToastFromMP('Invite link copied!');
+  } catch {
+    $('lobbyInviteLink').select();
+  }
+});
+
+$('lobbyLeaveBtn').addEventListener('click', () => {
+  if (mp.roomRef) leaveRoom(); else CF.showScreen('homeScreen');
+});
+
+// Shared invite link (?room=CODE): sign in straight away so the join screen is ready
+if (new URLSearchParams(location.search).get('room')) initOnlineMode();

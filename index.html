@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="online.css" />
 </head>
 <body>
 
@@ -19,6 +20,7 @@
      MUTE TOGGLE (always visible)
 ══════════════════════════════════════════════════════════════ -->
 <button id="muteBtn" class="mute-btn" aria-label="Toggle sound">🔊</button>
+<span id="connStatus" class="conn-status conn-offline">🔴 Offline</span>
 
 <!-- ══════════════════════════════════════════════════════════════
      SCREEN 1 — HOME
@@ -75,6 +77,11 @@
       <span class="mode-name">Vs Computer</span>
       <span class="mode-sub">AI opponent</span>
     </button>
+    <button id="playOnlineBtn" class="mode-btn" aria-label="Play online with a friend">
+      <span class="mode-icon">🌐</span>
+      <span class="mode-name">Play Online</span>
+      <span class="mode-sub">Real players</span>
+    </button>
   </div>
 
 </section>
@@ -110,6 +117,57 @@
     <button id="startGameBtn" class="btn-primary">Start Match!</button>
     <button id="backToHomeBtn" class="btn-secondary">Back</button>
   </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN — ONLINE SETUP
+══════════════════════════════════════════════════════════════ -->
+<section id="onlineSetupScreen" class="screen" aria-label="Online setup">
+
+  <h2 class="section-title">Play Online</h2>
+
+  <div class="card online-card">
+    <label for="onlineName">Your name</label>
+    <input id="onlineName" type="text" maxlength="16" placeholder="Your name" autocomplete="off" />
+  </div>
+
+  <div class="card online-card">
+    <h3>Create a room</h3>
+    <p class="option-hint">Uses the difficulty and power-up settings from the home screen.</p>
+    <button id="createRoomBtn" class="btn-primary">Create Room</button>
+  </div>
+
+  <div class="card online-card" id="joinRoomSection">
+    <h3>Join a room</h3>
+    <input id="joinRoomCodeInput" type="text" maxlength="6" placeholder="ROOM CODE"
+           autocomplete="off" style="text-transform:uppercase" />
+    <button id="joinRoomBtn" class="btn-secondary">Join Room</button>
+  </div>
+
+  <button id="onlineBackBtn" class="btn-ghost">Back</button>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN — ONLINE LOBBY
+══════════════════════════════════════════════════════════════ -->
+<section id="onlineLobbyScreen" class="screen" aria-label="Online lobby">
+
+  <h2 class="section-title">Lobby</h2>
+
+  <div class="card online-card lobby-card">
+    <p>Room code</p>
+    <p id="lobbyRoomCode" class="lobby-code">------</p>
+    <p>You: <strong id="lobbyYourName"></strong> — <span id="lobbyRole"></span></p>
+    <p id="lobbyOpponentName"></p>
+    <p id="lobbyWaitMsg"></p>
+    <input id="lobbyInviteLink" type="text" readonly />
+    <button id="copyInviteBtn" class="btn-secondary">📋 Copy invite link</button>
+    <button id="lobbyStartBtn" class="btn-primary" hidden>Start</button>
+  </div>
+
+  <button id="lobbyLeaveBtn" class="btn-ghost">Leave</button>
 
 </section>
 

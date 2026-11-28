@@ -17,12 +17,7 @@
          * CREATION: an authenticated user may create a room if it doesn't
          * exist yet.  After creation only the host or guest may write.
          */
-        ".write": "auth != null && (
-          !data.exists() ||
-          data.child('hostUid').val()  === auth.uid ||
-          data.child('guestUid').val() === auth.uid ||
-          (data.child('guestUid').val() === null && data.child('status').val() === 'waiting')
-        )",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid || (data.child('guestUid').val() === null && data.child('status').val() === 'waiting'))",
 
         /* Reject rooms older than 24 hours (86400000 ms) */
         ".validate": "!data.exists() || (now - data.child('createdAt').val()) < 86400000",
@@ -135,4 +130,3 @@
     }
   }
 }
-
