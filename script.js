@@ -48,7 +48,8 @@ const LS_KEY = 'cricFour_scores_v1';
  * We render row 5 first so the board looks correct top-to-bottom in the DOM.
  */
 const state = {
-  mode: 'two-player',           // 'two-player' | 'vs-computer'
+  mode: 'two-player',           // 'two-player' | 'vs-computer' | 'online'
+  playerSlot: null,             // 'X' | 'O' when mode is online
   difficulty: 'easy',
   powerupsEnabled: true,
 
@@ -224,6 +225,15 @@ function lowestEmptyRow(col) {
 /** True if column has at least one empty slot */
 function colAvailable(col) { return lowestEmptyRow(col) !== -1; }
 
+/**
+ * Display row of the bottom disc, or null if the column is empty.
+ * Gravity packs every column from row 5 upward, so the bottom disc is row 5.
+ */
+function bottomFilledRow(col) {
+  if (state.board[idx(ROWS - 1, col)] == null) return null;
+  return ROWS - 1;
+}
+
 /* ── DOM: build the 6×7 grid and 7 column buttons ────────── */
 function buildBoardDOM() {
   buildColButtons();
@@ -295,9 +305,16 @@ function handleColKeyboard(e, col) {
 ═══════════════════════════════════════════════════════════════ */
 
 function handleColClick(col) {
+  if (state._sixSelecting)  return;
   if (state.gameOver)       return;
   if (state.awaitingAnswer) return;
   if (!colAvailable(col))   return;
+
+  if (state.mode === 'online') {
+    if (state.currentPlayer !== state.playerSlot) return;
+    if (window.MP?.submitColumnChoice) window.MP.submitColumnChoice(col);
+    return;
+  }
 
   // In vs-computer mode, human is always X
   if (state.mode === 'vs-computer' && state.currentPlayer === 'O') return;
@@ -786,12 +803,11 @@ function activateSix(player) {
   state._sixPlayer    = player;
 
   document.querySelectorAll('.col-btn').forEach(btn => {
-    const c     = parseInt(btn.dataset.col);
-    const botRow = lowestEmptyRow(c);
-    // The lowest *filled* row
-    const filledRow = botRow === ROWS - 1 ? null : botRow + 1;
+    const c = parseInt(btn.dataset.col);
+    const filledRow = bottomFilledRow(c);
     if (filledRow !== null && state.board[idx(filledRow, c)] === opp) {
       btn.classList.add('available');
+      btn.disabled = false;
     }
   });
 
@@ -802,8 +818,7 @@ function activateSix(player) {
     const c = parseInt(btn.dataset.col);
     if (!state._sixSelecting) return;
 
-    const botRow    = lowestEmptyRow(c);
-    const filledRow = botRow === ROWS - 1 ? null : botRow + 1;
+    const filledRow = bottomFilledRow(c);
 
     if (filledRow !== null && state.board[idx(filledRow, c)] === opp) {
       applySixRemoval(player, c, filledRow);
@@ -840,6 +855,9 @@ function applySixRemoval(player, col, removedRow) {
   playSound('bat');
   showToast(`🔥 Six! Disc removed from column ${col + 1}!`);
   renderPowerupBadges();
+
+  const winner = checkWinner();
+  if (winner) endGame(winner);
 }
 
 /**
@@ -877,6 +895,7 @@ function attemptDRS() {
 
 // Wire DRS badge click (badge is dynamic — use event delegation)
 document.getElementById('powerupBadges').addEventListener('click', e => {
+  if (state.mode === 'online') return;
   if (e.target.closest('#drsBadge') && !state.awaitingAnswer && !state._lastAnswerCorrect) {
     attemptDRS();
   }
@@ -1034,8 +1053,9 @@ function updateFinalScoreboard() {
   document.getElementById('finalDraws').textContent  = state.scores.draws;
 }
 
-/** Play Again */
+/** Play Again — online rematch is handled by multiplayer.js */
 document.getElementById('playAgainBtn').addEventListener('click', () => {
+  if (state.mode === 'online') return;
   state.round++;
   startNewRound();
   showScreen('gameScreen');
@@ -1210,3 +1230,204 @@ document.querySelectorAll('.screen').forEach(s => {
   s.classList.remove('active');
 });
 showScreen('homeScreen');
+
+/* ═══════════════════════════════════════════════════════════════
+   16. ONLINE BRIDGE — functions multiplayer.js calls via window.CF
+═══════════════════════════════════════════════════════════════ */
+
+/**
+ * Open the question modal from a question already stored in the room.
+ * `remainingSecs` is the server-time budget left. Callbacks replace the
+ * local answer/timeout flow so the room write is the source of truth.
+ */
+function openModalFromData(question, remainingSecs, handlers = {}) {
+  state.awaitingAnswer = true;
+  state.currentQuestion = question;
+  state._onlineHandlers = handlers;
+
+  const qText = question.question;
+  const options = question.options || [];
+  const difficulty = question.difficulty || 'easy';
+  const category = question.category || '';
+
+  document.getElementById('modalQuestion').textContent = qText;
+  document.getElementById('modalCategory').textContent = category;
+
+  const diffEl = document.getElementById('modalDifficulty');
+  diffEl.textContent = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+  diffEl.className   = `modal-difficulty ${difficulty}`;
+
+  const ctxEl = document.getElementById('modalContext');
+  if (handlers.contextLabel) {
+    ctxEl.textContent = handlers.contextLabel;
+    ctxEl.hidden = false;
+  } else {
+    ctxEl.hidden = true;
+  }
+
+  const optionsEl = document.getElementById('modalOptions');
+  optionsEl.innerHTML = '';
+  options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = opt;
+    btn.dataset.index = i;
+    btn.setAttribute('aria-label', `Option ${String.fromCharCode(65 + i)}: ${opt}`);
+    btn.addEventListener('click', () => {
+      if (!state.awaitingAnswer) return;
+      clearInterval(state.timerInterval);
+      state.awaitingAnswer = false;
+      document.querySelectorAll('.option-btn').forEach(b => { b.disabled = true; });
+      handlers.onAnswer?.(i);
+    });
+    optionsEl.appendChild(btn);
+  });
+
+  const feedback = document.getElementById('modalFeedback');
+  feedback.hidden = true;
+  feedback.className = 'modal-feedback';
+  document.getElementById('continueBtn').hidden = true;
+
+  const secs = Math.max(0, Math.ceil(remainingSecs));
+  document.getElementById('timerBar').style.width = '100%';
+  document.getElementById('timerBar').classList.remove('warning');
+  document.getElementById('timerCountdown').classList.remove('warning');
+  updateTimerDisplay(secs);
+
+  const modal = document.getElementById('questionModal');
+  modal.hidden = false;
+  modal.removeAttribute('hidden');
+
+  clearInterval(state.timerInterval);
+  state.timerRemaining = secs;
+  if (secs <= 0) {
+    state.awaitingAnswer = false;
+    handlers.onTimeout?.();
+    return;
+  }
+
+  state.timerInterval = setInterval(() => {
+    state.timerRemaining -= 1;
+    updateTimerDisplay(state.timerRemaining);
+    if (state.timerRemaining <= 0) {
+      clearInterval(state.timerInterval);
+      if (!state.awaitingAnswer) return;
+      state.awaitingAnswer = false;
+      document.querySelectorAll('.option-btn').forEach(b => { b.disabled = true; });
+      handlers.onTimeout?.();
+    }
+  }, 1000);
+
+  setTimeout(() => optionsEl.querySelector('.option-btn')?.focus(), 100);
+}
+
+/** Enable column buttons for the local online player; full columns stay closed. */
+function updateColButtonStates() {
+  const online = state.mode === 'online';
+  const myTurn = !online || state.currentPlayer === state.playerSlot;
+  document.querySelectorAll('.col-btn').forEach(btn => {
+    const col = parseInt(btn.dataset.col, 10);
+    if (state._sixSelecting) {
+      btn.disabled = !btn.classList.contains('available');
+      return;
+    }
+    btn.disabled = !colAvailable(col) || state.gameOver || state.awaitingAnswer || !myTurn;
+  });
+}
+
+/** Six! badge for the online seat. Choosing a column writes through MP.submitSixPowerup. */
+function renderPowerupBadges_online() {
+  const wrap = document.getElementById('powerupBadges');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  if (!state.powerupsEnabled) return;
+
+  const p = state.playerSlot;
+  if (!p || state.currentPlayer !== p) return;
+
+  const sixAvail = (state.streaks[p] || 0) >= 2 && !state.sixUsed[p];
+  wrap.appendChild(makeBadge(
+    '🔥 Six!',
+    sixAvail,
+    !!state.sixUsed[p],
+    'Use Six! power-up: answer 2 in a row earns removing 1 opponent disc',
+    () => activateSixOnline(p)
+  ));
+}
+
+function activateSixOnline(player) {
+  if (state.sixUsed[player] || (state.streaks[player] || 0) < 2) return;
+  if (state.awaitingAnswer || state.gameOver) return;
+  const opp = player === 'X' ? 'O' : 'X';
+
+  state._sixSelecting = true;
+  state._sixPlayer = player;
+  showToast(`🔥 Six! Choose a column to remove ${state.names[opp]}'s bottom disc`, 4000);
+
+  document.querySelectorAll('.col-btn').forEach(btn => {
+    const c = parseInt(btn.dataset.col, 10);
+    const filledRow = bottomFilledRow(c);
+    const ok = filledRow !== null && state.board[idx(filledRow, c)] === opp;
+    btn.classList.toggle('available', ok);
+    btn.disabled = !ok;
+  });
+
+  const colWrap = document.getElementById('colButtons');
+  const handler = e => {
+    const btn = e.target.closest('.col-btn');
+    if (!btn || !state._sixSelecting) return;
+    const c = parseInt(btn.dataset.col, 10);
+    const filledRow = bottomFilledRow(c);
+    if (filledRow === null || state.board[idx(filledRow, c)] !== opp) return;
+
+    state._sixSelecting = false;
+    document.querySelectorAll('.col-btn').forEach(b => b.classList.remove('available'));
+    colWrap.removeEventListener('click', handler);
+    window.MP?.submitSixPowerup(c);
+  };
+  colWrap.addEventListener('click', handler);
+}
+
+/** Paint a room onto the local board and mark this client as an online seat. */
+function startOnlineRound(roomData, playerSlot) {
+  const data = roomData || {};
+  state.mode = 'online';
+  state.playerSlot = playerSlot;
+  state.difficulty = data.difficulty || state.difficulty;
+  state.powerupsEnabled = data.powerups !== false;
+  state.names.X = data.hostName || 'Host';
+  state.names.O = data.guestName || 'Guest';
+  state.scores = { X: 0, O: 0, draws: 0, ...(data.scores || {}) };
+  state.currentPlayer = data.currentPlayer || 'X';
+  state.board = Array(ROWS * COLS).fill(null);
+  state.gameOver = false;
+  state.superOver = data.status === 'superover';
+  state.awaitingAnswer = false;
+  state._sixSelecting = false;
+  state.pendingCol = data.pendingCol ?? null;
+  if (data.powerupState) {
+    state.streaks = { X: 0, O: 0, ...data.powerupState.streaks };
+    state.sixUsed = { X: false, O: false, ...data.powerupState.sixUsed };
+    state.drsLeft = { X: 1, O: 1, ...data.powerupState.drsLeft };
+  }
+
+  buildBoardDOM();
+  updateScoreboard();
+  updateTurnIndicator();
+  updateColButtonStates();
+  renderPowerupBadges_online();
+}
+
+window.CF = {
+  state,
+  showScreen,
+  updateTurnIndicator,
+  updateScoreboard,
+  updateFinalScoreboard,
+  updateColButtonStates,
+  renderPowerupBadges_online,
+  openModalFromData,
+  playSound,
+  showToast,
+  startOnlineRound
+};

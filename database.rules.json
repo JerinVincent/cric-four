@@ -32,12 +32,21 @@
         "hostUid":   { ".validate": "newData.isString()" },
         "guestUid":  { ".validate": "newData.isString() || newData.val() === null" },
         "hostName":  { ".validate": "newData.isString() && newData.val().length <= 20" },
-        "guestName": { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "guestName": { ".validate": "newData.val() === null || (newData.isString() && newData.val().length <= 20)" },
         "createdAt": { ".validate": "newData.isNumber()" },
         "difficulty":{ ".validate": "newData.isString()" },
         "powerups":  { ".validate": "newData.isBoolean()" },
         "status": {
           ".validate": "newData.isString() && newData.val().matches(/^(waiting|playing|superover|finished|abandoned)$/)"
+        },
+        "winner": { ".validate": "newData.val() === null || newData.val() === 'X' || newData.val() === 'O'" },
+        "pendingCol": { ".validate": "newData.val() === null || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 6)" },
+        "lastCorrectAnswer": { ".validate": "newData.val() === null || newData.isString()" },
+        "winLine": {
+          ".validate": "newData.val() === null || newData.hasChildren()",
+          "$i": {
+            "$coord": { ".validate": "newData.isNumber()" }
+          }
         },
 
         /* Board: 42 cells, each null | 'X' | 'O' */
@@ -66,6 +75,7 @@
 
         /* Result of the last answer */
         "lastAnswerResult": {
+          "id":      { ".validate": "newData.isString()" },
           "player":  { ".validate": "newData.isString()" },
           "correct": { ".validate": "newData.isBoolean()" },
           "timeout": { ".validate": "newData.isBoolean()" },
@@ -94,7 +104,8 @@
           "phase":         { ".validate": "newData.isString() || newData.val() === null" },
           "xCorrect":      { ".validate": "newData.isBoolean() || newData.val() === null" },
           "question":      { ".validate": "newData.isString() || newData.val() === null" },
-          "questionStartTime": { ".validate": "newData.isNumber() || newData.val() === null" }
+          "questionStartTime": { ".validate": "newData.isNumber() || newData.val() === null" },
+          "winner":        { ".validate": "newData.val() === null || newData.val() === 'X' || newData.val() === 'O'" }
         },
 
         /* Rematch signals */

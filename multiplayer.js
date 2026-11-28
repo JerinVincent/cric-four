@@ -26,7 +26,7 @@ import { getAuth, signInAnonymously, onAuthStateChanged }
                                  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   getDatabase, ref, set, get, update, push,
-  onValue, onDisconnect, serverTimestamp, remove
+  onValue, onDisconnect, serverTimestamp, remove, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -37,6 +37,23 @@ import { firebaseConfig } from './firebase-config.js';
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db   = getDatabase(app);
+
+/** Room code persisted so a refresh can rejoin the same match. */
+const ROOM_LS_KEY = 'cricFour_onlineRoom';
+
+/**
+ * Firebase `.info/serverTimeOffset` is (serverTime - localTime) in ms.
+ * Question deadlines use Date.now() + offset so both clients share one clock.
+ */
+let serverTimeOffset = 0;
+onValue(ref(db, '.info/serverTimeOffset'), snap => {
+  const offset = snap.val();
+  serverTimeOffset = typeof offset === 'number' ? offset : 0;
+});
+
+function serverNow() {
+  return Date.now() + serverTimeOffset;
+}
 
 /* ═══════════════════════════════════════════════════════════════
    MODULE STATE
@@ -50,7 +67,11 @@ const mp = {
   roomRef:      null,       // DB ref for rooms/{code}
   listeners:    [],         // { ref, unsub } pairs to detach on leave
   disconnectTimeout: null,  // forfeit timer handle
-  awaitingOnlineAnswer: false,  // prevent double submission
+  columnSubmitted: false,   // column choice written; question not on screen yet
+  awaitingOnlineAnswer: false,  // question modal is open
+  answerInFlight: false,    // answer write started; flag stays set until it finishes
+  lastShownResultId: null,  // lastAnswerResult.id already toasted
+  superOverPostScheduled: false,
   currentMoveCount: 0,      // local move counter, matched against DB
   pendingQuestion: null,    // question object pending DB write
 };
@@ -111,6 +132,7 @@ async function createRoom(displayName, difficulty, powerupsOn) {
   mp.role       = 'host';
   mp.playerSlot = 'X';
   mp.roomRef    = roomRef;
+  rememberRoom(code);
 
   setupPresence();
   attachRoomListeners();
@@ -126,20 +148,24 @@ async function joinRoom(code, displayName) {
   const snap      = await get(roomRef);
 
   if (!snap.exists()) {
+    if (savedRoomCode() === cleanCode) forgetRoom();
     showOnlineError('Room not found. Check the code and try again.');
     return;
   }
 
   const data = snap.val();
 
+  // Host refresh and guest refresh both land here — never claim a second seat.
+  if (data.hostUid === mp.uid || (data.guestUid && data.guestUid === mp.uid)) {
+    await rejoinRoom(cleanCode, data);
+    return;
+  }
+
   if (data.status !== 'waiting') {
     if (data.status === 'finished' || data.status === 'abandoned') {
       showOnlineError('That room has already finished.');
-    } else if (data.guestUid && data.guestUid !== mp.uid) {
+    } else if (data.guestUid) {
       showOnlineError('Room is full. Ask the host to create a new room.');
-    } else if (data.guestUid === mp.uid) {
-      // Rejoin — restore session
-      await rejoinRoom(cleanCode, snap.val());
     } else {
       showOnlineError('Room is not accepting players right now.');
     }
@@ -151,21 +177,34 @@ async function joinRoom(code, displayName) {
     return;
   }
 
-  // Claim guest slot
-  await update(roomRef, {
-    guestUid:  mp.uid,
-    guestName: displayName || 'Guest',
-    status:    'playing'
+  // Claim the guest slot atomically so two joiners cannot both become guest.
+  const claim = await runTransaction(roomRef, current => {
+    if (!current) return current;
+    if (current.status !== 'waiting' || current.guestUid) return;
+    if (current.hostUid === mp.uid) return;
+    return {
+      ...current,
+      guestUid:  mp.uid,
+      guestName: displayName || 'Guest',
+      status:    'playing'
+    };
   });
+
+  const claimed = claim.committed ? claim.snapshot.val() : null;
+  if (!claimed || claimed.guestUid !== mp.uid) {
+    showOnlineError('Could not join — the room may be full.');
+    return;
+  }
 
   mp.roomCode   = cleanCode;
   mp.role       = 'guest';
   mp.playerSlot = 'O';
   mp.roomRef    = roomRef;
+  rememberRoom(cleanCode);
 
   setupPresence();
   attachRoomListeners();
-  showLobbyScreen(cleanCode, 'guest', displayName);
+  showLobbyScreen(cleanCode, 'guest', displayName || claimed.guestName || 'Guest');
 }
 
 /** Rejoin a room mid-game (page refresh). */
@@ -174,17 +213,28 @@ async function rejoinRoom(code, data) {
   mp.roomRef    = ref(db, `rooms/${code}`);
   mp.role       = data.hostUid === mp.uid ? 'host' : 'guest';
   mp.playerSlot = mp.role === 'host' ? 'X' : 'O';
+  rememberRoom(code);
 
   setupPresence();
   attachRoomListeners();
-  // The onValue listener will render the current state immediately
+
+  const myName = mp.role === 'host' ? (data.hostName || 'Host') : (data.guestName || 'Guest');
+  if (data.status === 'waiting') {
+    showLobbyScreen(code, mp.role, myName);
+  } else if (data.status === 'playing' || data.status === 'superover' || data.status === 'finished') {
+    CF.startOnlineRound(data, mp.playerSlot);
+    CF.showScreen('gameScreen');
+    setupLeaveButton();
+  }
+
   showToastFromMP('Reconnected to your game!');
 }
 
 /** Submit a column choice (active player only). */
 async function submitColumnChoice(col) {
   if (!mp.roomRef) return;
-  if (mp.awaitingOnlineAnswer) return;
+  // columnSubmitted = choice in flight; awaitingOnlineAnswer = modal already open.
+  if (mp.columnSubmitted || mp.awaitingOnlineAnswer) return;
 
   const snap = await get(mp.roomRef);
   const data  = snap.val();
@@ -193,7 +243,7 @@ async function submitColumnChoice(col) {
   if (data.status !== 'playing') return;
   if (!colAvailable_online(col, boardFromDB(data.board))) return;
 
-  mp.awaitingOnlineAnswer = true;
+  mp.columnSubmitted = true;
 
   // Choose the question once and store it in DB so both clients use it
   const question = pickOnlineQuestion(data);
@@ -208,38 +258,54 @@ async function submitColumnChoice(col) {
     origIdx:    question.origPoolIdx  // for used-question tracking
   });
 
-  await update(mp.roomRef, {
-    currentQuestion:   qJson,
-    questionStartTime: Date.now(),
-    pendingCol:        col,
-    [`usedQuestionIndices/${question.origPoolIdx}`]: true
-  });
+  try {
+    await update(mp.roomRef, {
+      currentQuestion:   qJson,
+      questionStartTime: serverNow(),
+      pendingCol:        col,
+      [`usedQuestionIndices/${question.origPoolIdx}`]: true
+    });
+  } catch (e) {
+    mp.columnSubmitted = false;
+    throw e;
+  }
 }
 
 /** Submit an answer (active player only). */
 async function submitAnswer(selectedIndex) {
   if (!mp.roomRef) return;
-  if (!mp.awaitingOnlineAnswer) return;
+  if (!mp.awaitingOnlineAnswer || mp.answerInFlight) return;
 
-  const snap = await get(mp.roomRef);
-  const data  = snap.val();
-
-  if (!data.currentQuestion) return;
-  const qData   = JSON.parse(data.currentQuestion);
-  const correct = selectedIndex === qData.answerIdx;
-
-  mp.awaitingOnlineAnswer = false;
-
-  // ⚠️  Client-side answer check — see file header for hardening notes.
-  await writeAnswerResult(correct, false);
+  // Keep awaitingOnlineAnswer set until the write lands, so the modal
+  // cannot open a second time while this answer is still in flight.
+  mp.answerInFlight = true;
+  try {
+    const snap = await get(mp.roomRef);
+    const data  = snap.val();
+    if (!data?.currentQuestion) return;
+    const qData   = JSON.parse(data.currentQuestion);
+    const correct = selectedIndex === qData.answerIdx;
+    // ⚠️  Client-side answer check — see file header for hardening notes.
+    await writeAnswerResult(correct, false);
+  } finally {
+    mp.answerInFlight = false;
+    mp.awaitingOnlineAnswer = false;
+    mp.columnSubmitted = false;
+  }
 }
 
 /** Submit a timeout (active player's timer fires). */
 async function submitTimeout() {
   if (!mp.roomRef) return;
-  if (!mp.awaitingOnlineAnswer) return;
-  mp.awaitingOnlineAnswer = false;
-  await writeAnswerResult(false, true);
+  if (!mp.awaitingOnlineAnswer || mp.answerInFlight) return;
+  mp.answerInFlight = true;
+  try {
+    await writeAnswerResult(false, true);
+  } finally {
+    mp.answerInFlight = false;
+    mp.awaitingOnlineAnswer = false;
+    mp.columnSubmitted = false;
+  }
 }
 
 async function writeAnswerResult(correct, timeout) {
@@ -257,8 +323,19 @@ async function writeAnswerResult(correct, timeout) {
     pu.streaks[player] = 0;
   }
 
+  let correctText = '';
+  try {
+    const asked = JSON.parse(data.currentQuestion);
+    correctText = asked?.options?.[asked.answerIdx] || '';
+  } catch (_) {}
+
   const updates = {
-    lastAnswerResult: { player, correct, timeout, moveCount: data.moveCount },
+    lastAnswerResult: {
+      id: makeResultId(),
+      player, correct, timeout,
+      moveCount: data.moveCount
+    },
+    lastCorrectAnswer: correct ? null : correctText,
     powerupState:     pu,
     currentQuestion:  null,
     questionStartTime: null,
@@ -270,29 +347,24 @@ async function writeAnswerResult(correct, timeout) {
     const row = lowestEmptyRow_online(col, board);
     if (row !== -1) {
       board[row * 7 + col] = player;
-      const winner = checkWinner_online(board);
 
       // Convert board array back to object for Firebase
       const boardObj = {};
       board.forEach((v, i) => { boardObj[i] = v; });
       updates.board = boardObj;
 
-      if (winner) {
-        updates.status = 'finished';
-        updates.winner = winner;
-        updates.scores = {
-          ...data.scores,
-          [winner]: (data.scores?.[winner] || 0) + 1
-        };
-      } else if (board.every(c => c !== null)) {
-        updates.status = 'superover';
-        updates.superOver = {
-          active: true, phase: 'X-answer', xCorrect: null,
-          question: null, questionStartTime: null
-        };
-      } else {
-        updates.currentPlayer = player === 'X' ? 'O' : 'X';
-        updates.moveCount = (data.moveCount || 0) + 1;
+      if (!finishIfWon(updates, data, board)) {
+        if (board.every(c => c !== null)) {
+          updates.status = 'superover';
+          updates.superOver = {
+            active: true, phase: 'X-answer', xCorrect: null,
+            question: null, questionStartTime: null, winner: null
+          };
+          updates.winLine = null;
+        } else {
+          updates.currentPlayer = player === 'X' ? 'O' : 'X';
+          updates.moveCount = (data.moveCount || 0) + 1;
+        }
       }
     }
   } else {
@@ -304,64 +376,111 @@ async function writeAnswerResult(correct, timeout) {
   await update(mp.roomRef, updates);
 }
 
-/** Super Over: active player submits their answer. */
+/** Super Over: the player named by superOver.phase submits their answer. */
 async function submitSuperOverAnswer(selectedIndex) {
   if (!mp.roomRef) return;
-  if (!mp.awaitingOnlineAnswer) return;
-  mp.awaitingOnlineAnswer = false;
+  if (!mp.awaitingOnlineAnswer || mp.answerInFlight) return;
 
-  const snap  = await get(mp.roomRef);
-  const data  = snap.val();
-  const so    = data.superOver;
-  const qData = JSON.parse(so.question);
-  const correct = selectedIndex === qData.answerIdx;
+  mp.answerInFlight = true;
+  try {
+    const snap  = await get(mp.roomRef);
+    const data  = snap.val();
+    const so    = data.superOver;
+    if (!so?.question) return;
+    const answering = playerForSuperOverPhase(so.phase);
+    if (answering !== mp.playerSlot) return;
 
-  const updates = { 'superOver/question': null, 'superOver/questionStartTime': null };
+    const qData = JSON.parse(so.question);
+    const correct = selectedIndex === qData.answerIdx;
+    let correctText = '';
+    try { correctText = qData.options?.[qData.answerIdx] || ''; } catch (_) {}
 
-  if (so.phase === 'X-answer') {
-    updates['superOver/xCorrect'] = correct;
-    updates['superOver/phase']    = 'O-answer';
-  } else {
-    // O has answered — resolve
-    const xGot = so.xCorrect;
-    const oGot = correct;
-    if (xGot && !oGot) {
-      Object.assign(updates, buildEndUpdates(data, 'X'));
-    } else if (!xGot && oGot) {
-      Object.assign(updates, buildEndUpdates(data, 'O'));
+    const updates = {
+      'superOver/question': null,
+      'superOver/questionStartTime': null,
+      lastCorrectAnswer: correct ? null : correctText
+    };
+
+    if (so.phase === 'X-answer') {
+      updates['superOver/xCorrect'] = correct;
+      updates['superOver/phase']    = 'O-answer';
     } else {
-      // Tie — another SO round
-      updates['superOver/phase']    = 'X-answer';
-      updates['superOver/xCorrect'] = null;
+      // O has answered — resolve
+      const xGot = so.xCorrect;
+      const oGot = correct;
+      if (xGot && !oGot) {
+        Object.assign(updates, buildEndUpdates(data, 'X'));
+      } else if (!xGot && oGot) {
+        Object.assign(updates, buildEndUpdates(data, 'O'));
+      } else {
+        // Tie — another SO round
+        updates['superOver/phase']    = 'X-answer';
+        updates['superOver/xCorrect'] = null;
+      }
     }
-  }
 
-  await update(mp.roomRef, updates);
+    await update(mp.roomRef, updates);
+  } finally {
+    mp.answerInFlight = false;
+    mp.awaitingOnlineAnswer = false;
+    mp.columnSubmitted = false;
+  }
 }
 
 function buildEndUpdates(data, winner) {
+  const scores = nextScores(data, winner);
   return {
     status: 'finished',
     winner,
-    scores: { ...data.scores, [winner]: (data.scores?.[winner] || 0) + 1 },
-    'superOver/active': false
+    scores,
+    'superOver/active': false,
+    'superOver/winner': winner
   };
 }
 
-/** Use Six! power-up. */
+function nextScores(data, winner) {
+  const scores = { X: 0, O: 0, draws: 0, ...(data.scores || {}) };
+  scores[winner] = (Number(scores[winner]) || 0) + 1;
+  scores.X = Number(scores.X) || 0;
+  scores.O = Number(scores.O) || 0;
+  scores.draws = Number(scores.draws) || 0;
+  return scores;
+}
+
+/** Write finish fields when `board` contains four in a row. Returns true if it did. */
+function finishIfWon(updates, data, board) {
+  const win = checkWinner_online(board);
+  if (!win) return false;
+  updates.status = 'finished';
+  updates.winner = win.player;
+  updates.winLine = win.line;
+  updates.scores = nextScores(data, win.player);
+  return true;
+}
+
+/** Use Six! power-up: 2-answer streak removes the opponent's bottom disc. */
 async function submitSixPowerup(col) {
   if (!mp.roomRef) return;
+  if (mp.awaitingOnlineAnswer || mp.columnSubmitted) return;
+
   const snap  = await get(mp.roomRef);
   const data  = snap.val();
+  if (!data || data.status !== 'playing') return;
+  if (data.powerups === false) return;
+
   const player = data.currentPlayer;
+  if (player !== mp.playerSlot) return;
+
+  const pu = data.powerupState || { streaks:{X:0,O:0}, sixUsed:{X:false,O:false}, drsLeft:{X:1,O:1} };
+  if ((pu.streaks?.[player] || 0) < 2) return;
+  if (pu.sixUsed?.[player]) return;
+
   const opp   = player === 'X' ? 'O' : 'X';
   const board = boardFromDB(data.board);
-
-  const botRow    = lowestEmptyRow_online(col, board);
-  const filledRow = botRow === 5 ? null : botRow + 1;
+  const filledRow = bottomFilledRow_online(col, board);
   if (filledRow === null || board[filledRow * 7 + col] !== opp) return;
 
-  // Shift discs down
+  // Drop every disc above the removed bottom disc down one row.
   for (let r = filledRow; r > 0; r--) {
     board[r * 7 + col] = board[(r - 1) * 7 + col];
   }
@@ -370,11 +489,13 @@ async function submitSixPowerup(col) {
   const boardObj = {};
   board.forEach((v, i) => { boardObj[i] = v; });
 
-  const pu = data.powerupState;
   pu.sixUsed[player] = true;
   pu.streaks[player] = 0;
 
-  await update(mp.roomRef, { board: boardObj, powerupState: pu });
+  const updates = { board: boardObj, powerupState: pu, winLine: null };
+  finishIfWon(updates, data, board);
+
+  await update(mp.roomRef, updates);
 }
 
 /** Request a rematch. */
@@ -394,6 +515,11 @@ async function leaveRoom() {
   mp.roomCode  = null;
   mp.role      = null;
   mp.playerSlot = null;
+  mp.columnSubmitted = false;
+  mp.awaitingOnlineAnswer = false;
+  mp.answerInFlight = false;
+  mp.superOverPostScheduled = false;
+  forgetRoom();
   updateConnectionStatus('offline');
   CF.showScreen('homeScreen');
 }
@@ -440,6 +566,11 @@ function renderFromDB(data) {
     CF.state.streaks  = { ...data.powerupState.streaks };
     CF.state.sixUsed  = { ...data.powerupState.sixUsed };
     CF.state.drsLeft  = { ...data.powerupState.drsLeft };
+  }
+
+  if (data.status === 'playing' || data.status === 'superover') {
+    CF.state.gameOver = false;
+    CF.state.superOver = data.status === 'superover';
   }
 
   /* ── Render board cells ──────────────────────────────────── */
@@ -501,36 +632,42 @@ function renderBoardFromState(board, data) {
     }
   }
 
-  // Highlight win line if game finished
-  if (data.winLine) {
-    data.winLine.forEach(([r, c]) => {
+  // Highlight the saved win line for both players
+  const winLine = normalizeWinLine(data.winLine);
+  if (winLine) {
+    winLine.forEach(([r, c]) => {
       const cell = document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
       if (cell) cell.classList.add('win');
     });
   }
 }
 
-function handleActiveQuestion(data) {
+function handleActiveQuestion(data, opts = {}) {
   const isMyTurn = data.currentPlayer === mp.playerSlot;
   const qData    = JSON.parse(data.currentQuestion);
-  const elapsed  = Math.floor((Date.now() - data.questionStartTime) / 1000);
+  const elapsed  = Math.floor((serverNow() - data.questionStartTime) / 1000);
   const remaining = Math.max(0, 15 - elapsed);
+  const superOver = !!opts.superOver;
 
   if (remaining <= 0 && isMyTurn && !mp.awaitingOnlineAnswer) {
-    // Timer already expired — submit timeout
-    submitTimeout();
+    // Timer already expired — submit timeout. Flag stays set until the write finishes.
+    mp.awaitingOnlineAnswer = true;
+    mp.columnSubmitted = false;
+    if (superOver) submitSuperOverAnswer(-1);
+    else submitTimeout();
     return;
   }
 
   if (isMyTurn && !mp.awaitingOnlineAnswer) {
     mp.awaitingOnlineAnswer = true;
-    openOnlineQuestionModal(qData, remaining, data.pendingCol);
+    mp.columnSubmitted = false;
+    openOnlineQuestionModal(qData, remaining, data.pendingCol, superOver);
   } else if (!isMyTurn) {
     showOpponentAnsweringView(qData, remaining);
   }
 }
 
-function openOnlineQuestionModal(qData, remaining, col) {
+function openOnlineQuestionModal(qData, remaining, col, superOver) {
   // Use script.js's existing modal infrastructure
   CF.state.awaitingAnswer = true;
   CF.state.pendingCol = col;
@@ -543,8 +680,9 @@ function openOnlineQuestionModal(qData, remaining, col) {
   };
 
   CF.openModalFromData(CF.state.currentQuestion, remaining, {
-    onAnswer: (selectedIndex) => submitAnswer(selectedIndex),
-    onTimeout: () => submitTimeout()
+    contextLabel: superOver ? '⚡ Super Over' : '',
+    onAnswer: (selectedIndex) => superOver ? submitSuperOverAnswer(selectedIndex) : submitAnswer(selectedIndex),
+    onTimeout: () => superOver ? submitSuperOverAnswer(-1) : submitTimeout()
   });
 }
 
@@ -578,8 +716,9 @@ function showOpponentAnsweringView(qData, remaining) {
 
 function handleAnswerResult(data) {
   const res = data.lastAnswerResult;
-  if (!res) return;
-  if (res.moveCount === mp.currentMoveCount - 1) return; // already shown
+  if (!res?.id) return;
+  if (res.id === mp.lastShownResultId) return;
+  mp.lastShownResultId = res.id;
 
   // Remove any opponent-answering banner
   document.getElementById('opponentAnsweringBanner')?.remove();
@@ -599,46 +738,74 @@ function handleAnswerResult(data) {
   }
 }
 
+function playerForSuperOverPhase(phase) {
+  if (phase === 'X-answer') return 'X';
+  if (phase === 'O-answer') return 'O';
+  return null;
+}
+
 function handleSuperOverDB(data) {
-  const so = data.superOver;
+  const so = data.superOver || {};
   document.getElementById('opponentAnsweringBanner')?.remove();
+  const answering = playerForSuperOverPhase(so.phase);
 
   if (!so.question) {
-    // Show Super Over announcement, then the active player writes the question
-    showSuperOverAnnouncement(data);
+    showSuperOverAnnouncement(data, answering);
     return;
   }
 
-  handleActiveQuestion({ ...data, currentQuestion: so.question, questionStartTime: so.questionStartTime });
+  mp.superOverPostScheduled = false;
+  const overlay = document.getElementById('superOverOverlay');
+  if (overlay) overlay.hidden = true;
+  handleActiveQuestion({
+    ...data,
+    currentPlayer: answering,
+    currentQuestion: so.question,
+    questionStartTime: so.questionStartTime
+  }, { superOver: true });
 }
 
-function showSuperOverAnnouncement(data) {
+function showSuperOverAnnouncement(data, answering) {
   const overlay = document.getElementById('superOverOverlay');
   overlay.hidden = false;
   overlay.removeAttribute('hidden');
+  const phase = data.superOver?.phase;
   document.getElementById('superOverSub').textContent  = 'Board is full — sudden death trivia!';
   document.getElementById('superOverTurn').textContent =
-    data.superOver.phase === 'X-answer'
+    phase === 'X-answer'
       ? `${CF.state.names.X} answers first!`
-      : `${CF.state.names.O}, can you match it?`;
+      : phase === 'O-answer' && data.superOver?.xCorrect === false
+        ? `${CF.state.names.O}, answer correctly to win!`
+        : `${CF.state.names.O}, can you match it?`;
 
-  if (data.currentPlayer === mp.playerSlot && !data.superOver.question) {
-    // This player posts the Super Over question
+  const iAmAnswering = answering === mp.playerSlot && !data.superOver?.question;
+  if (iAmAnswering && !mp.superOverPostScheduled) {
+    // Only the player whose phase it is posts the question.
+    mp.superOverPostScheduled = true;
     setTimeout(async () => {
       overlay.hidden = true;
-      const q = pickOnlineQuestion(data);
-      const qJson = JSON.stringify({
-        question: q.question, options: q.options,
-        answerIdx: q.shuffledAnswerIndex,
-        difficulty: q.difficulty, category: q.category,
-        origIdx: q.origPoolIdx
-      });
-      await update(mp.roomRef, {
-        'superOver/question': qJson,
-        'superOver/questionStartTime': Date.now()
-      });
+      try {
+        const fresh = (await get(mp.roomRef)).val();
+        if (!fresh || fresh.status !== 'superover') return;
+        if (fresh.superOver?.question) return;
+        if (playerForSuperOverPhase(fresh.superOver?.phase) !== mp.playerSlot) return;
+        const q = pickOnlineQuestion(fresh);
+        const qJson = JSON.stringify({
+          question: q.question, options: q.options,
+          answerIdx: q.shuffledAnswerIndex,
+          difficulty: q.difficulty, category: q.category,
+          origIdx: q.origPoolIdx
+        });
+        await update(mp.roomRef, {
+          'superOver/question': qJson,
+          'superOver/questionStartTime': serverNow(),
+          [`usedQuestionIndices/${q.origPoolIdx}`]: true
+        });
+      } finally {
+        mp.superOverPostScheduled = false;
+      }
     }, 2200);
-  } else {
+  } else if (!iAmAnswering) {
     setTimeout(() => { overlay.hidden = true; }, 2200);
   }
 }
@@ -647,14 +814,16 @@ function handleFinished(data) {
   document.getElementById('opponentAnsweringBanner')?.remove();
   clearOnlineModal();
 
+  const firstShow = !CF.state.gameOver;
   CF.state.gameOver = true;
-  CF.state.scores   = { ...{ X: 0, O: 0, draws: 0 }, ...(data.scores || {}) };
+  CF.state.scores   = { X: 0, O: 0, draws: 0, ...(data.scores || {}) };
   const winner = data.winner;
+  const viaSuperOver = !!(data.superOver?.winner || (data.status === 'finished' && data.superOver?.active));
 
   document.getElementById('resultTrophy').textContent  = winner ? '🏆' : '🤝';
   document.getElementById('resultHeading').textContent = winner ? `${CF.state.names[winner]} wins!` : "It's a Draw!";
   document.getElementById('resultSub').textContent     = winner
-    ? (data.superOver?.active ? 'Super Over winner — Howzat!' : 'Howzat! Brilliant cricket!')
+    ? (viaSuperOver ? 'Super Over winner — Howzat!' : 'Howzat! Brilliant cricket!')
     : 'What a closely fought match!';
 
   CF.updateFinalScoreboard();
@@ -666,7 +835,7 @@ function handleFinished(data) {
   // Watch rematch
   watchRematch(data);
 
-  setTimeout(() => CF.showScreen('endScreen'), 900);
+  if (firstShow) setTimeout(() => CF.showScreen('endScreen'), 900);
 }
 
 function watchRematch(data) {
@@ -685,8 +854,10 @@ async function resetRoomForRematch(data) {
     moveCount: (data.moveCount || 0) + 1,
     currentQuestion: null, questionStartTime: null, pendingCol: null,
     lastAnswerResult: null,
+    lastCorrectAnswer: null,
+    winLine: null,
     powerupState: { streaks:{X:0,O:0}, sixUsed:{X:false,O:false}, drsLeft:{X:1,O:1} },
-    superOver: { active:false, phase:null, xCorrect:null, question:null, questionStartTime:null },
+    superOver: { active:false, phase:null, xCorrect:null, question:null, questionStartTime:null, winner:null },
     'rematch/hostWants': false, 'rematch/guestWants': false,
     'rematch/round': (data.rematch?.round || 1) + 1,
     usedQuestionIndices: {}
@@ -855,6 +1026,21 @@ function lowestEmptyRow_online(col, board) {
   return -1;
 }
 
+/** Bottom disc row, or null when the column is empty. Packed columns sit on row 5. */
+function bottomFilledRow_online(col, board) {
+  if (board[5 * 7 + col] == null) return null;
+  return 5;
+}
+
+function normalizeWinLine(winLine) {
+  if (!winLine) return null;
+  const rows = Array.isArray(winLine) ? winLine : Object.values(winLine);
+  return rows.map(pair => {
+    const coords = Array.isArray(pair) ? pair : Object.values(pair || {});
+    return [Number(coords[0]), Number(coords[1])];
+  }).filter(([r, c]) => Number.isInteger(r) && Number.isInteger(c));
+}
+
 function colAvailable_online(col, board) {
   return lowestEmptyRow_online(col, board) !== -1;
 }
@@ -873,7 +1059,7 @@ function checkWinner_online(board) {
           if (board[nr * 7 + nc] !== player) break;
           line.push([nr, nc]);
         }
-        if (line.length === 4) return player;
+        if (line.length === 4) return { player, line };
       }
     }
   }
@@ -926,8 +1112,8 @@ function showWaitingOverlay(data) {
 function clearOnlineModal() {
   const modal = document.getElementById('questionModal');
   if (modal) modal.hidden = true;
-  CF.state.awaitingAnswer = false;
-  mp.awaitingOnlineAnswer = false;
+  if (CF?.state) CF.state.awaitingAnswer = false;
+  // awaitingOnlineAnswer stays true until the answer write's finally runs.
   document.getElementById('opponentAnsweringBanner')?.remove();
 }
 
@@ -946,13 +1132,28 @@ function showToastFromMP(msg, duration = 2500) {
 function checkURLRoomParam() {
   const params = new URLSearchParams(location.search);
   const code   = params.get('room');
-  if (code) {
-    // Show join screen pre-filled
-    document.getElementById('joinRoomCodeInput').value = code.toUpperCase();
-    document.getElementById('playOnlineBtn')?.click();
-    // Scroll to join section
-    setTimeout(() => document.getElementById('joinRoomSection')?.scrollIntoView(), 300);
-  }
+  if (!code) return null;
+  const input = document.getElementById('joinRoomCodeInput');
+  if (input) input.value = code.toUpperCase();
+  document.getElementById('playOnlineBtn')?.click();
+  setTimeout(() => document.getElementById('joinRoomSection')?.scrollIntoView(), 300);
+  return code.toUpperCase();
+}
+
+function rememberRoom(code) {
+  try { localStorage.setItem(ROOM_LS_KEY, code); } catch (_) {}
+}
+
+function forgetRoom() {
+  try { localStorage.removeItem(ROOM_LS_KEY); } catch (_) {}
+}
+
+function savedRoomCode() {
+  try { return localStorage.getItem(ROOM_LS_KEY) || null; } catch (_) { return null; }
+}
+
+function makeResultId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -963,7 +1164,9 @@ onAuthStateChanged(auth, user => {
   if (user) {
     mp.uid = user.uid;
     updateConnectionStatus('connected');
-    checkURLRoomParam();
+    const urlCode = checkURLRoomParam();
+    const code = urlCode || savedRoomCode();
+    if (code && !mp.roomRef) joinRoom(code);
   } else {
     mp.uid = null;
     updateConnectionStatus('offline');
