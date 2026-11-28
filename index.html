@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Cric Four – Connect 4 with cricket trivia! Drop your disc by answering a question." />
+  <title>Cric Four 🏏</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MUTE TOGGLE (always visible)
+══════════════════════════════════════════════════════════════ -->
+<button id="muteBtn" class="mute-btn" aria-label="Toggle sound">🔊</button>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN 1 — HOME
+══════════════════════════════════════════════════════════════ -->
+<section id="homeScreen" class="screen active" aria-label="Home screen">
+
+  <div class="home-hero">
+    <div class="stumps-deco" aria-hidden="true">🏏</div>
+    <h1 class="game-title">Cric Four</h1>
+    <p class="tagline">Drop your disc by answering cricket trivia!</p>
+  </div>
+
+  <div class="how-to-play card">
+    <h2>How to Play</h2>
+    <ol>
+      <li>Tap a <strong>column</strong> — your disc will drop to the lowest empty slot.</li>
+      <li>Answer the cricket question correctly within <strong>15 seconds</strong>.</li>
+      <li>Correct → disc drops in. Wrong/timeout → turn passes, no disc.</li>
+      <li>First to get <strong>4 in a row</strong> (any direction) wins!</li>
+      <li>Board full with no winner? A <strong>Super Over</strong> tiebreaker decides it!</li>
+    </ol>
+  </div>
+
+  <!-- Difficulty selector -->
+  <div class="option-group card" role="group" aria-labelledby="diffLabel">
+    <p id="diffLabel" class="option-label">Difficulty</p>
+    <div class="btn-row">
+      <button class="diff-btn active" data-diff="easy"   aria-pressed="true">Easy</button>
+      <button class="diff-btn"        data-diff="medium" aria-pressed="false">Medium</button>
+      <button class="diff-btn"        data-diff="hard"   aria-pressed="false">Hard</button>
+      <button class="diff-btn"        data-diff="all"    aria-pressed="false">All</button>
+    </div>
+  </div>
+
+  <!-- Power-ups toggle -->
+  <div class="option-group card" role="group" aria-labelledby="powerupsLabel">
+    <p id="powerupsLabel" class="option-label">Power-ups</p>
+    <div class="btn-row">
+      <button class="diff-btn active" data-powerups="on"  aria-pressed="true">On</button>
+      <button class="diff-btn"        data-powerups="off" aria-pressed="false">Off</button>
+    </div>
+    <p class="option-hint">🔥 Six! streak &amp; 📺 DRS Review</p>
+  </div>
+
+  <!-- Mode selector -->
+  <div class="mode-group">
+    <button id="twoPlayerBtn" class="mode-btn" aria-label="Two players on same device">
+      <span class="mode-icon">👥</span>
+      <span class="mode-name">Two Players</span>
+      <span class="mode-sub">Same device</span>
+    </button>
+    <button id="vsComputerBtn" class="mode-btn" aria-label="Play versus the computer">
+      <span class="mode-icon">🤖</span>
+      <span class="mode-name">Vs Computer</span>
+      <span class="mode-sub">AI opponent</span>
+    </button>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN 2 — PLAYER SETUP
+══════════════════════════════════════════════════════════════ -->
+<section id="setupScreen" class="screen" aria-label="Player setup">
+
+  <h2 class="section-title">Player Setup</h2>
+
+  <div class="setup-players">
+
+    <div class="player-card card" id="setupPlayerX">
+      <div class="player-icon" aria-hidden="true">🔴</div>
+      <label for="nameX">Player 1 (Red)</label>
+      <input id="nameX" type="text" maxlength="16" placeholder="Team A" autocomplete="off" />
+      <p class="player-symbol">Disc: <strong>🔴</strong></p>
+    </div>
+
+    <div class="versus-badge" aria-hidden="true">VS</div>
+
+    <div class="player-card card" id="setupPlayerO">
+      <div class="player-icon" aria-hidden="true">⚪</div>
+      <label for="nameO" id="nameOLabel">Player 2 (White)</label>
+      <input id="nameO" type="text" maxlength="16" placeholder="Team B" autocomplete="off" />
+      <p class="player-symbol">Disc: <strong>⚪</strong></p>
+    </div>
+
+  </div>
+
+  <div class="setup-actions">
+    <button id="startGameBtn" class="btn-primary">Start Match!</button>
+    <button id="backToHomeBtn" class="btn-secondary">Back</button>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN 3 — GAME
+══════════════════════════════════════════════════════════════ -->
+<section id="gameScreen" class="screen" aria-label="Game board">
+
+  <!-- Scoreboard header -->
+  <header class="scoreboard" role="banner">
+    <div class="score-player score-left" id="scoreLeft">
+      <span class="score-name" id="nameDisplayX">Team A</span>
+      <span class="score-icon" aria-hidden="true">🔴</span>
+      <span class="score-num"  id="scoreX">0</span>
+    </div>
+
+    <div class="score-center">
+      <div class="round-badge">Round <span id="roundNum">1</span></div>
+      <div class="draws-badge">Draws: <span id="drawCount">0</span></div>
+    </div>
+
+    <div class="score-player score-right" id="scoreRight">
+      <span class="score-num"  id="scoreO">0</span>
+      <span class="score-icon" aria-hidden="true">⚪</span>
+      <span class="score-name" id="nameDisplayO">Team B</span>
+    </div>
+  </header>
+
+  <!-- Turn indicator + power-up badges -->
+  <div class="turn-row">
+    <div class="turn-indicator" id="turnIndicator" aria-live="polite" aria-atomic="true">
+      <span id="turnIcon" aria-hidden="true">🔴</span>
+      <span id="turnText">Team A's turn</span>
+    </div>
+    <div class="powerup-badges" id="powerupBadges" aria-label="Power-up status">
+      <!-- injected by JS when power-ups are on -->
+    </div>
+  </div>
+
+  <!-- The board — column buttons sit above the grid -->
+  <div class="board-wrapper" id="boardWrapper">
+
+    <!-- Column drop buttons (keyboard + click targets) -->
+    <div class="col-buttons" id="colButtons" role="group" aria-label="Select a column to drop your disc">
+      <!-- 7 column buttons injected by JS -->
+    </div>
+
+    <!-- The 6×7 grid -->
+    <div class="board" id="board"
+         role="grid"
+         aria-label="Cric Four board, 6 rows by 7 columns"
+         aria-rowcount="6"
+         aria-colcount="7">
+      <!-- 42 cells injected by JS -->
+    </div>
+
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SCREEN 4 — END / RESULT
+══════════════════════════════════════════════════════════════ -->
+<section id="endScreen" class="screen" aria-label="Game result">
+
+  <div class="result-card card">
+    <div class="result-trophy" id="resultTrophy" aria-hidden="true">🏆</div>
+    <h2 class="result-heading" id="resultHeading">Game Over!</h2>
+    <p  class="result-sub"     id="resultSub">What a match!</p>
+  </div>
+
+  <!-- Running scoreboard -->
+  <div class="final-scoreboard card">
+    <h3>Scoreboard</h3>
+    <div class="final-scores">
+      <div class="final-score-col">
+        <span class="final-score-name" id="finalNameX">Team A</span>
+        <span class="final-score-icon" aria-hidden="true">🔴</span>
+        <span class="final-score-num"  id="finalScoreX">0</span>
+      </div>
+      <div class="final-score-sep">—</div>
+      <div class="final-score-col">
+        <span class="final-score-num"  id="finalScoreO">0</span>
+        <span class="final-score-icon" aria-hidden="true">⚪</span>
+        <span class="final-score-name" id="finalNameO">Team B</span>
+      </div>
+    </div>
+    <p class="final-draws">Draws: <span id="finalDraws">0</span></p>
+  </div>
+
+  <div class="end-actions">
+    <button id="playAgainBtn"    class="btn-primary">Play Again</button>
+    <button id="shareResultBtn"  class="btn-secondary">📋 Share Result</button>
+    <button id="homeFromEndBtn"  class="btn-ghost">🏠 Main Menu</button>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════
+     SUPER OVER OVERLAY
+══════════════════════════════════════════════════════════════ -->
+<div id="superOverOverlay" class="super-over-overlay" hidden aria-live="polite" aria-label="Super Over tiebreaker">
+  <div class="super-over-box">
+    <div class="super-over-icon" aria-hidden="true">⚡</div>
+    <h2 class="super-over-title">Super Over!</h2>
+    <p  class="super-over-sub"  id="superOverSub">Board is full — sudden death trivia!</p>
+    <p  class="super-over-turn" id="superOverTurn"></p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL — QUESTION
+══════════════════════════════════════════════════════════════ -->
+<div id="questionModal" class="modal-overlay" role="dialog"
+     aria-modal="true" aria-labelledby="modalQuestion" hidden>
+
+  <div class="modal-box">
+
+    <!-- Header: category + timer bar -->
+    <div class="modal-header">
+      <span class="modal-category"   id="modalCategory"   aria-label="Category"></span>
+      <span class="modal-difficulty" id="modalDifficulty"></span>
+    </div>
+
+    <div class="timer-bar-wrap" aria-label="Time remaining" role="progressbar"
+         aria-valuemin="0" aria-valuemax="15" id="timerAriaBar">
+      <div class="timer-bar" id="timerBar"></div>
+    </div>
+    <p class="timer-countdown" id="timerCountdown" aria-live="polite">15</p>
+
+    <!-- Context label (e.g. "Super Over – Team A must answer") -->
+    <p class="modal-context" id="modalContext" hidden></p>
+
+    <!-- Question text -->
+    <p class="modal-question" id="modalQuestion"></p>
+
+    <!-- Answer options -->
+    <div class="modal-options" id="modalOptions" role="group" aria-label="Answer options">
+      <!-- 4 buttons injected by JS -->
+    </div>
+
+    <!-- Feedback -->
+    <div class="modal-feedback" id="modalFeedback" aria-live="assertive" aria-atomic="true" hidden>
+      <p class="feedback-text"  id="feedbackText"></p>
+      <p class="correct-answer" id="correctAnswerText"></p>
+    </div>
+
+    <!-- Continue button (shown after answer) -->
+    <button class="btn-continue" id="continueBtn" hidden>Continue →</button>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     TOAST NOTIFICATION
+══════════════════════════════════════════════════════════════ -->
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<!-- Scripts (questions first, then game logic) -->
+<script src="questions.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
