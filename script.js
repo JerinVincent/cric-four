@@ -1201,6 +1201,36 @@ function playSound(name) {
         });
         break;
       }
+      case 'powerplay': {
+        [392, 523].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const t0 = ctx.currentTime + i * 0.07;
+          gain.gain.setValueAtTime(0, t0);
+          gain.gain.linearRampToValueAtTime(0.22, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+          osc.start(t0); osc.stop(t0 + 0.25);
+        });
+        break;
+      }
+      case 'freehit': {
+        [523, 659, 784].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const t0 = ctx.currentTime + i * 0.05;
+          gain.gain.setValueAtTime(0, t0);
+          gain.gain.linearRampToValueAtTime(0.2, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+          osc.start(t0); osc.stop(t0 + 0.24);
+        });
+        break;
+      }
       case 'crowd': {
         [220, 277, 330].forEach((freq, i) => {
           const osc = ctx.createOscillator();

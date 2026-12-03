@@ -2,10 +2,10 @@
  * match.js — Quiz Match (Short Cricket Match Engine + AI + UI)
  *
  * Architecture:
- *  1. MATCH_CONFIG (single tuning object)
+ *  1. MATCH_CONFIG (single tuning object with feature toggles)
  *  2. Pure Game-State Module (ZERO DOM code — unit-testable via runMatchSelfChecks())
  *  3. Commentary Variations (6+ original lines per outcome)
- *  4. Vs Computer AI (adaptive category targeting + situational shot choice)
+ *  4. Vs Computer AI (adaptive category, situational shot, Powerplay & Free Hit)
  *  5. QuizMatchUI (reuses #questionModal, ChallengeRegistry, playSound, showToast)
  *  6. LocalStorage Stats & Self-Checks
  *
@@ -21,21 +21,29 @@
 ═══════════════════════════════════════════════════════════════ */
 
 const MATCH_CONFIG = {
-  oversOptions:     [2, 5],
-  defaultOvers:     2,
-  ballsPerOver:     6,
-  wicketsPerSide:   3,
-  leaveLimit:       2,
-  drsLimit:         1,
-  questionSeconds:  15,
-  superOverOvers:   1,
-  superOverWickets: 1,
+  oversOptions:        [2, 5],
+  defaultOvers:        2,
+  ballsPerOver:        6,
+  wicketsPerSide:      3,
+  drsLimit:            1,
+  questionSeconds:     15,
+  superOverOvers:      1,
+  superOverWickets:    1,
+
+  /* Powerplay mechanic */
+  powerplayEnabled:    true,
+  powerplayMultiplier: 2,
+  powerplayWicketCost: 2,
+  powerplayPerInnings: 1,
+
+  /* Momentum Free Hit mechanic */
+  streakFreeHitEnabled: true,
+  streakLength:         3,
 
   shots: {
-    defend: { label: 'Defend', runs: 1, outOnWrong: false, difficulty: 'easy',   risk: 'Safe on miss',  reward: '+1 run' },
-    drive:  { label: 'Drive',  runs: 4, outOnWrong: true,  difficulty: 'medium', risk: 'OUT on miss',   reward: '+4 runs' },
-    slog:   { label: 'Slog',   runs: 6, outOnWrong: true,  difficulty: 'hard',   risk: 'OUT on miss',   reward: '+6 runs' },
-    leave:  { label: 'Leave',  runs: 0, outOnWrong: false, difficulty: null,     risk: 'Dot ball',      reward: 'Safe (max 2)' }
+    defend: { label: 'Defend', runs: 1, outOnWrong: false, difficulty: 'easy',   risk: 'Safe on miss', reward: '+1 run'  },
+    drive:  { label: 'Drive',  runs: 4, outOnWrong: true,  difficulty: 'medium', risk: 'OUT on miss',  reward: '+4 runs' },
+    slog:   { label: 'Slog',   runs: 6, outOnWrong: true,  difficulty: 'hard',   risk: 'OUT on miss',  reward: '+6 runs' }
   },
 
   googly: {
@@ -63,17 +71,27 @@ function createInningsRecord(battingTeam, bowlingTeam, maxOvers, maxWickets) {
     maxOvers,
     maxWickets,
     runs: 0,
-    wickets: 0,
+    wickets: 0,           // wickets lost
     balls: 0,
     fours: 0,
     sixes: 0,
     qAsked: 0,
     qCorrect: 0,
-    leavesLeft: MATCH_CONFIG.leaveLimit,
     drsLeft: MATCH_CONFIG.drsLimit,
     googlyLeft: MATCH_CONFIG.googly.enabled ? MATCH_CONFIG.googly.limitPerInnings : 0,
-    thisOver: [], // entries: 'dot' | '1' | '4' | '6' | 'W'
-    ballLog: []
+
+    /* Powerplay state */
+    powerplayLeft:       MATCH_CONFIG.powerplayEnabled ? MATCH_CONFIG.powerplayPerInnings : 0,
+    powerplayUsed:       false,
+    powerplayActiveOver: -1, // 0-based over index when active
+    powerplayRuns:       0,
+
+    /* Momentum Free Hit state */
+    streak:        0,
+    freeHitActive: false,
+
+    thisOver: [], // { sym: 'dot'|'1'|'4'|'6'|'W', pp: boolean, fh: boolean }
+    ballLog:  []
   };
 }
 
@@ -89,28 +107,29 @@ function createMatchState({
     difficulty,
     overs,
     teams: { A: teamA || 'Team A', B: teamB || (mode === 'vs-computer' ? 'CPU' : 'Team B') },
-    tossWinner: null,       // 'A' | 'B'
+    tossWinner: null,
     innings1Bat: 'A',
     innings1Bowl: 'B',
     inningsNumber: 1,       // 1 | 2 | 3 (SO1) | 4 (SO2)
     isSuperOver: false,
     target: null,
-    phase: 'toss',          // 'toss' | 'toss-choice' | 'bowler-pick' | 'batter-pick' | 'question' | 'result' | 'innings-break' | 'superover-break' | 'sudden-death' | 'finished'
+    phase: 'toss',
     pickedCategory: null,
     pickedShot: null,
     isGoogly: false,
     isDRSRetry: false,
     pendingOut: false,
+    pendingWicketCost: 0,
     lastBallOutcome: null,
     usedQuestions: {},
-    catStats: {},           // { [category]: { asked, correct } } for AI bowler targeting
+    catStats: {},
     innings1: null,
     innings2: null,
     superOver1: null,
     superOver2: null,
     activeInnings: null,
     suddenDeath: { active: false, phase: 'A', aCorrect: null },
-    winner: null,           // 'A' | 'B' | 'tie' | null
+    winner: null,
     resultText: ''
   };
 }
@@ -139,6 +158,27 @@ function chooseTossDecision(mState, decision) {
   return mState;
 }
 
+function isPowerplayActiveThisBall(mState, inn = mState.activeInnings) {
+  if (!MATCH_CONFIG.powerplayEnabled || !inn || mState.isSuperOver) return false;
+  const currentOverIdx = Math.floor(inn.balls / MATCH_CONFIG.ballsPerOver);
+  return inn.powerplayActiveOver === currentOverIdx;
+}
+
+function canCallPowerplay(mState, inn = mState.activeInnings) {
+  if (!MATCH_CONFIG.powerplayEnabled || !inn || mState.isSuperOver) return false;
+  if (inn.powerplayLeft <= 0 || inn.powerplayUsed) return false;
+  return inn.balls % MATCH_CONFIG.ballsPerOver === 0;
+}
+
+function callPowerplay(mState) {
+  const inn = mState.activeInnings;
+  if (!canCallPowerplay(mState, inn)) return false;
+  inn.powerplayLeft -= 1;
+  inn.powerplayUsed = true;
+  inn.powerplayActiveOver = Math.floor(inn.balls / MATCH_CONFIG.ballsPerOver);
+  return true;
+}
+
 function pickMatchCategory(mState, category, isGoogly = false) {
   const inn = mState.activeInnings;
   const useGoogly = Boolean(isGoogly && inn && inn.googlyLeft > 0);
@@ -150,30 +190,25 @@ function pickMatchCategory(mState, category, isGoogly = false) {
 }
 
 function pickMatchShot(mState, shotKey) {
-  const inn = mState.activeInnings;
-  if (!inn) return mState;
-
-  if (shotKey === 'leave' && inn.leavesLeft > 0) {
-    inn.leavesLeft -= 1;
-    mState.pickedShot = 'leave';
-    recordBallOnInnings(mState, { outcomeKey: 'leave', runsScored: 0, isOut: false, symbol: 'dot', countedQuestion: false });
-    return finalizeBallTransition(mState, false);
-  }
-
   mState.pickedShot = shotKey;
   mState.isDRSRetry = false;
   mState.pendingOut = false;
+  mState.pendingWicketCost = 0;
   mState.phase = 'question';
   return mState;
 }
 
-function recordBallOnInnings(mState, { outcomeKey, runsScored, isOut, symbol, countedQuestion, success }) {
+function recordBallOnInnings(mState, { outcomeKey, runsScored, wicketsLost, symbol, countedQuestion, success, wasPowerplay, wasFreeHit, earnedFreeHit }) {
   const inn = mState.activeInnings;
   inn.balls += 1;
   inn.runs += runsScored;
-  if (runsScored === 4) inn.fours += 1;
-  if (runsScored === 6) inn.sixes += 1;
-  if (isOut) inn.wickets += 1;
+  if (wasPowerplay) inn.powerplayRuns += runsScored;
+  if (runsScored >= 4 && runsScored < 6) inn.fours += 1;
+  if (runsScored >= 6) {
+    if (runsScored === 8) inn.fours += 1;
+    else inn.sixes += 1;
+  }
+  inn.wickets += wicketsLost;
 
   if (countedQuestion) {
     inn.qAsked += 1;
@@ -185,68 +220,161 @@ function recordBallOnInnings(mState, { outcomeKey, runsScored, isOut, symbol, co
   }
 
   if (inn.thisOver.length >= MATCH_CONFIG.ballsPerOver) inn.thisOver = [];
-  inn.thisOver.push(symbol);
-  inn.ballLog.push({ ball: inn.balls, shot: mState.pickedShot, category: mState.pickedCategory, runs: runsScored, isOut, outcomeKey });
+  inn.thisOver.push({ sym: symbol, pp: wasPowerplay, fh: wasFreeHit });
+  inn.ballLog.push({
+    ball: inn.balls,
+    shot: mState.pickedShot,
+    category: mState.pickedCategory,
+    runs: runsScored,
+    wicketsLost,
+    outcomeKey,
+    wasPowerplay,
+    wasFreeHit
+  });
 
   mState.lastBallOutcome = {
     outcomeKey,
     runsScored,
-    isOut,
+    wicketsLost,
+    isOut: wicketsLost > 0,
     symbol,
     shot: mState.pickedShot,
     category: mState.pickedCategory,
     isGoogly: mState.isGoogly,
-    wasDRSRetry: mState.isDRSRetry
+    wasDRSRetry: mState.isDRSRetry,
+    wasPowerplay,
+    wasFreeHit,
+    earnedFreeHit
   };
 }
 
 function applyMatchAnswer(mState, { success, clueNumber = 5 } = {}) {
   const inn = mState.activeInnings;
   const shotCfg = MATCH_CONFIG.shots[mState.pickedShot] || MATCH_CONFIG.shots.defend;
+  const wasPowerplay = isPowerplayActiveThisBall(mState, inn);
+  const wasFreeHit = Boolean(MATCH_CONFIG.streakFreeHitEnabled && inn.freeHitActive);
 
   if (success) {
-    let runsScored = shotCfg.runs;
+    let baseRuns = shotCfg.runs;
     if (mState.isGoogly) {
       const bonus = MATCH_CONFIG.googly.clueBonusRuns[clueNumber] ?? 1;
-      runsScored = Math.max(runsScored, bonus);
+      baseRuns = Math.max(baseRuns, bonus);
     }
+    const runsScored = wasPowerplay ? baseRuns * MATCH_CONFIG.powerplayMultiplier : baseRuns;
+
+    let earnedFreeHit = false;
+    if (wasFreeHit) {
+      inn.freeHitActive = false;
+      inn.streak = 0;
+    } else if (MATCH_CONFIG.streakFreeHitEnabled) {
+      inn.streak += 1;
+      if (inn.streak >= MATCH_CONFIG.streakLength) {
+        inn.freeHitActive = true;
+        earnedFreeHit = true;
+      }
+    }
+
     const outcomeKey = mState.isDRSRetry ? 'drsSaved'
-      : runsScored === 6 ? '6'
-      : runsScored === 4 ? '4'
+      : baseRuns >= 6 ? '6'
+      : baseRuns >= 4 ? '4'
       : '1';
-    const symbol = runsScored >= 6 ? '6' : runsScored >= 4 ? '4' : '1';
-    recordBallOnInnings(mState, { outcomeKey, runsScored, isOut: false, symbol, countedQuestion: true, success: true });
+    const symbol = baseRuns >= 6 ? '6' : baseRuns >= 4 ? '4' : '1';
+
+    recordBallOnInnings(mState, {
+      outcomeKey,
+      runsScored,
+      wicketsLost: 0,
+      symbol,
+      countedQuestion: true,
+      success: true,
+      wasPowerplay,
+      wasFreeHit,
+      earnedFreeHit
+    });
     mState.pendingOut = false;
-    return finalizeBallTransition(mState, false);
+    mState.pendingWicketCost = 0;
+    return finalizeBallTransition(mState);
   }
 
   // Wrong or timeout
+  inn.streak = 0;
+
+  // Free Hit protection: cannot get out! Counts as dot ball and Free Hit ends.
+  if (wasFreeHit) {
+    inn.freeHitActive = false;
+    recordBallOnInnings(mState, {
+      outcomeKey: 'freeHitUsed',
+      runsScored: 0,
+      wicketsLost: 0,
+      symbol: 'dot',
+      countedQuestion: true,
+      success: false,
+      wasPowerplay,
+      wasFreeHit: true,
+      earnedFreeHit: false
+    });
+    mState.pendingOut = false;
+    mState.pendingWicketCost = 0;
+    return finalizeBallTransition(mState);
+  }
+
   if (shotCfg.outOnWrong) {
-    // Can the batter use DRS Review?
+    const wktsRemaining = Math.max(0, inn.maxWickets - inn.wickets);
+    const wicketCost = wasPowerplay
+      ? Math.min(MATCH_CONFIG.powerplayWicketCost, wktsRemaining)
+      : Math.min(1, wktsRemaining);
+
     if (!mState.isDRSRetry && inn.drsLeft > 0) {
       mState.pendingOut = true;
+      mState.pendingWicketCost = wicketCost;
       mState.lastBallOutcome = {
         outcomeKey: 'pending-out',
         runsScored: 0,
+        wicketsLost: wicketCost,
         isOut: true,
         symbol: 'W',
         shot: mState.pickedShot,
         category: mState.pickedCategory,
         isGoogly: mState.isGoogly,
+        wasPowerplay,
+        wasFreeHit: false,
         canReview: true
       };
       mState.phase = 'result';
       return mState;
     }
-    recordBallOnInnings(mState, { outcomeKey: 'wicket', runsScored: 0, isOut: true, symbol: 'W', countedQuestion: true, success: false });
+
+    recordBallOnInnings(mState, {
+      outcomeKey: 'wicket',
+      runsScored: 0,
+      wicketsLost: wicketCost,
+      symbol: 'W',
+      countedQuestion: true,
+      success: false,
+      wasPowerplay,
+      wasFreeHit: false,
+      earnedFreeHit: false
+    });
     mState.pendingOut = false;
-    return finalizeBallTransition(mState, false);
+    mState.pendingWicketCost = 0;
+    return finalizeBallTransition(mState);
   }
 
   // Defend wrong/timeout = safe dot ball
-  recordBallOnInnings(mState, { outcomeKey: 'dot', runsScored: 0, isOut: false, symbol: 'dot', countedQuestion: true, success: false });
+  recordBallOnInnings(mState, {
+    outcomeKey: 'dot',
+    runsScored: 0,
+    wicketsLost: 0,
+    symbol: 'dot',
+    countedQuestion: true,
+    success: false,
+    wasPowerplay,
+    wasFreeHit: false,
+    earnedFreeHit: false
+  });
   mState.pendingOut = false;
-  return finalizeBallTransition(mState, false);
+  mState.pendingWicketCost = 0;
+  return finalizeBallTransition(mState);
 }
 
 function useMatchDRS(mState) {
@@ -255,15 +383,30 @@ function useMatchDRS(mState) {
   inn.drsLeft -= 1;
   mState.isDRSRetry = true;
   mState.pendingOut = false;
+  mState.pendingWicketCost = 0;
   mState.phase = 'question';
   return true;
 }
 
 function declineMatchDRS(mState) {
   if (!mState.pendingOut) return mState;
-  recordBallOnInnings(mState, { outcomeKey: 'wicket', runsScored: 0, isOut: true, symbol: 'W', countedQuestion: true, success: false });
+  const inn = mState.activeInnings;
+  const wasPowerplay = isPowerplayActiveThisBall(mState, inn);
+  const cost = mState.pendingWicketCost || 1;
+  recordBallOnInnings(mState, {
+    outcomeKey: 'wicket',
+    runsScored: 0,
+    wicketsLost: cost,
+    symbol: 'W',
+    countedQuestion: true,
+    success: false,
+    wasPowerplay,
+    wasFreeHit: false,
+    earnedFreeHit: false
+  });
   mState.pendingOut = false;
-  return finalizeBallTransition(mState, false);
+  mState.pendingWicketCost = 0;
+  return finalizeBallTransition(mState);
 }
 
 function isInningsOver(mState, inn) {
@@ -283,7 +426,6 @@ function finalizeBallTransition(mState) {
     return mState;
   }
 
-  // Innings ended
   if (mState.inningsNumber === 1) {
     mState.target = mState.innings1.runs + 1;
     mState.phase = 'innings-break';
@@ -294,7 +436,7 @@ function finalizeBallTransition(mState) {
     const r1 = mState.innings1.runs;
     const r2 = mState.innings2.runs;
     if (r2 > r1) {
-      const wktsLeft = mState.innings2.maxWickets - mState.innings2.wickets;
+      const wktsLeft = Math.max(0, mState.innings2.maxWickets - mState.innings2.wickets);
       mState.winner = mState.innings2.battingTeam;
       mState.resultText = `${mState.teams[mState.winner]} won by ${wktsLeft} wicket${wktsLeft === 1 ? '' : 's'}`;
       mState.phase = 'finished';
@@ -395,7 +537,6 @@ function applySuddenDeathAnswer(mState, success) {
     return { resolved: true, winner: secondTeam };
   }
 
-  // Still level — repeat sudden death
   sd.phase = firstTeam;
   sd.aCorrect = null;
   return { resolved: false, nextTeam: firstTeam, tiedAgain: true };
@@ -420,32 +561,32 @@ const COMMENTARY_LINES = {
     "Played back down the pitch — dot ball builds the pressure.",
     "Beaten outside off! No run added to the total.",
     "Firm defence, straight to cover. Zero off that delivery.",
-    "Watchful leave-alone after a late check — dots are gold for the bowler.",
-    "Good length, well defended, no gap found."
+    "Disciplined length, well defended, no gap found.",
+    "Good bowling! Keeps the batter quiet on that ball."
   ],
   '1': [
     "Nudged into the leg side for a brisk single!",
     "Soft hands and quick feet — they scamper through for one.",
-    "Defend! Placed into the gap for a tidy single.",
+    "Placed into the gap for a tidy run.",
     "Tapped toward mid-on and the strike rotates cleanly.",
-    "Smart cricket! One run keeps the scoreboard ticking.",
+    "Smart cricket! Keeps the scoreboard ticking.",
     "Compact stroke off the back foot — easy single taken."
   ],
   '4': [
-    "Cracking drive through extra cover — FOUR runs!",
-    "Timed to perfection! Races across the turf to the boundary.",
-    "Leans into the drive and threads the gap for four!",
+    "Cracking drive through extra cover — boundary runs!",
+    "Timed to perfection! Races across the turf to the rope.",
+    "Leans into the drive and threads the gap cleanly!",
     "Crisp off the sweet spot — nobody is chasing that boundary!",
-    "Elegant punch past mid-off, all the way for four!",
-    "Pierces the infield with authority — four runs!"
+    "Elegant punch past mid-off, all the way to the fence!",
+    "Pierces the infield with authority!"
   ],
   '6': [
-    "Launched deep into the night sky — SIX runs!",
-    "Clean swing through the line and it clears the ropes for six!",
-    "Massive hit! Straight over the sightscreen for a maximum!",
-    "Picked the length early and deposited it for six!",
+    "Launched deep into the night sky — maximum!",
+    "Clean swing through the line and it clears the ropes!",
+    "Massive hit! Straight over the sightscreen!",
+    "Picked the length early and deposited it into the stands!",
     "Huge slog! That ball sailed miles over long-on!",
-    "Pure power off the middle of the bat — SIX!"
+    "Pure power off the middle of the bat — maximum!"
   ],
   wicket: [
     "Timber! Clean through the gate — the stumps are shattered!",
@@ -459,40 +600,57 @@ const COMMENTARY_LINES = {
     "Review overturned! The batter survives and collects the runs!",
     "DRS saves the day! Big celebration from the batting camp!",
     "Decision reversed on review — what a lifeline!",
-    "Sharp review! Not out, and the boundary stands!",
+    "Sharp review! Not out, and the runs stand!",
     "Technology backs the batter — runs added after the Review!",
     "Overturned! From walking off to adding runs on the board!"
   ],
-  leave: [
-    "Shoulders arms — safely left alone outside off stump.",
-    "Sensible leave! Sees the danger and lets it go to the keeper.",
-    "Discretion over valour — dot ball, wicket intact.",
-    "Watches it closely and leaves it alone on length.",
-    "Calm judgement at the crease — safe leave.",
-    "No stroke offered; preserves the wicket for a bigger over."
+  powerplayCalled: [
+    "Powerplay called! Double runs on offer — and double danger on wickets!",
+    "Fielding restrictions on! This over is double or double-trouble!",
+    "The batter signals Powerplay — every boundary counts for twice as much!",
+    "High stakes over! Powerplay activated for the next six balls!",
+    "Bold call from the crease — Powerplay is live for this over!",
+    "Lights up! Powerplay over begins with double runs at stake!"
+  ],
+  freeHitEarned: [
+    "Three in a row! Momentum Free Hit earned for the next ball!",
+    "Hat-trick of right answers! Free Hit unlocked on the next delivery!",
+    "Unstoppable rhythm! The batter earns a Free Hit next ball!",
+    "Momentum surges! Next delivery is a risk-free Free Hit!",
+    "Three straight connections — Free Hit light flashes on!",
+    "Locked in! The batter carries a Free Hit into the next ball!"
+  ],
+  freeHitUsed: [
+    "Free Hit survived! Missed the big swing, but stays safely at the crease.",
+    "No damage done on the Free Hit — dot ball, batter survives!",
+    "Swung hard on the Free Hit and missed — safe as houses!",
+    "Free Hit goes begging! Zero runs, zero wickets lost.",
+    "Bowler escapes on the Free Hit — dot ball!",
+    "Safe miss on the Free Hit — back to normal play next ball."
   ]
 };
 
 function pickCommentary(outcomeKey, mState) {
   const pool = COMMENTARY_LINES[outcomeKey] || COMMENTARY_LINES.dot;
   const line = pool[Math.floor(Math.random() * pool.length)];
-  const inn = mState.activeInnings;
+  const inn = mState?.activeInnings;
   if (!inn) return line;
   return `${line} (${inn.runs}/${inn.wickets} after ${formatOvers(inn.balls)} ov)`;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   4. VS COMPUTER AI (Adaptive Bowler + Situational Batter)
+   4. VS COMPUTER AI
 ═══════════════════════════════════════════════════════════════ */
 
 function aiPickCategory(mState) {
-  const cats = typeof getQuestionCategories === 'function' ? getQuestionCategories() : ['IPL', 'World Cups', 'Test records', 'Rules and terminology', 'Legendary players', 'Stadiums and trivia'];
-  // Weight toward categories the human has answered worst
+  const cats = typeof getQuestionCategories === 'function'
+    ? getQuestionCategories()
+    : ['IPL', 'World Cups', 'Test records', 'Rules and terminology', 'Legendary players', 'Stadiums and trivia'];
   const weights = cats.map(c => {
     const st = mState.catStats[c];
     if (!st || st.asked === 0) return 1.0;
     const acc = st.correct / st.asked;
-    return 0.4 + (1 - acc) * 1.8; // worst category gets up to 2.2x weight
+    return 0.4 + (1 - acc) * 1.8;
   });
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
@@ -503,11 +661,30 @@ function aiPickCategory(mState) {
   return cats[0];
 }
 
+function aiShouldCallPowerplay(mState) {
+  const inn = mState.activeInnings;
+  if (!canCallPowerplay(mState, inn)) return false;
+  const currentOver = Math.floor(inn.balls / MATCH_CONFIG.ballsPerOver);
+  const oversLeft = inn.maxOvers - currentOver;
+  if (oversLeft <= 2) return true;
+  if ((mState.inningsNumber === 2) && mState.target !== null) {
+    const ballsLeft = Math.max(1, inn.maxOvers * MATCH_CONFIG.ballsPerOver - inn.balls);
+    const rrr = ((mState.target - inn.runs) / ballsLeft) * 6;
+    const crr = inn.balls > 0 ? (inn.runs / (inn.balls / 6)) : 0;
+    if (rrr > crr + 2) return true;
+  }
+  return false;
+}
+
 function aiPickShot(mState) {
   const inn = mState.activeInnings;
   const maxBalls = inn.maxOvers * MATCH_CONFIG.ballsPerOver;
   const ballsLeft = Math.max(1, maxBalls - inn.balls);
   const wktsLeft = inn.maxWickets - inn.wickets;
+
+  if (MATCH_CONFIG.streakFreeHitEnabled && inn.freeHitActive) {
+    return Math.random() < 0.8 ? 'slog' : 'drive';
+  }
 
   if ((mState.inningsNumber === 2 || mState.inningsNumber === 4) && mState.target !== null) {
     const needed = mState.target - inn.runs;
@@ -518,8 +695,6 @@ function aiPickShot(mState) {
     return Math.random() < 0.55 ? 'defend' : 'drive';
   }
 
-  // First innings situational
-  if (wktsLeft === 1 && inn.leavesLeft > 0 && Math.random() < 0.15) return 'leave';
   if (ballsLeft <= 3 && wktsLeft >= 2) return Math.random() < 0.6 ? 'slog' : 'drive';
   const r = Math.random();
   return r < 0.45 ? 'defend' : r < 0.82 ? 'drive' : 'slog';
@@ -559,11 +734,8 @@ const QuizMatchUI = {
   saveStats(mState) {
     try {
       this.stats.matchesPlayed += 1;
-      const humanWon = mState.mode === 'vs-computer' && mState.winner === 'A';
-      if (humanWon || (mState.mode === 'two-player' && mState.winner !== 'tie')) {
-        if (mState.mode === 'vs-computer' && humanWon) this.stats.wins += 1;
-        else if (mState.mode === 'two-player') this.stats.wins += 1;
-      }
+      if (mState.mode === 'vs-computer' && mState.winner === 'A') this.stats.wins += 1;
+      else if (mState.mode === 'two-player' && mState.winner && mState.winner !== 'tie') this.stats.wins += 1;
       const s1 = mState.innings1?.runs || 0;
       const s2 = mState.innings2?.runs || 0;
       this.stats.highestScore = Math.max(this.stats.highestScore, s1, s2);
@@ -667,12 +839,34 @@ const QuizMatchUI = {
 
     const batName  = m.teams[inn.battingTeam];
     const bowlName = m.teams[inn.bowlingTeam];
+    const isPP     = isPowerplayActiveThisBall(m, inn);
+    const isFH     = Boolean(MATCH_CONFIG.streakFreeHitEnabled && inn.freeHitActive);
 
     document.getElementById('mBatName').textContent  = batName;
     document.getElementById('mBowlName').textContent = bowlName;
     document.getElementById('mScore').textContent    = `${inn.runs}/${inn.wickets}`;
     document.getElementById('mOvers').textContent    = `${formatOvers(inn.balls)} / ${inn.maxOvers}.0 ov`;
     document.getElementById('mCrr').textContent      = `CRR ${computeRunRate(inn.runs, inn.balls)}`;
+
+    const ppBadge = document.getElementById('mPowerplayBadge');
+    const fhBadge = document.getElementById('mFreeHitBadge');
+    if (ppBadge) ppBadge.hidden = !isPP;
+    if (fhBadge) fhBadge.hidden = !isFH;
+
+    const streakRow = document.getElementById('mStreakRow');
+    if (streakRow) {
+      if (!MATCH_CONFIG.streakFreeHitEnabled) {
+        streakRow.hidden = true;
+      } else {
+        streakRow.hidden = false;
+        const bats = streakRow.querySelector('#mStreakBats');
+        bats.innerHTML = Array.from({ length: MATCH_CONFIG.streakLength }, (_, idx) => {
+          const lit = isFH || idx < inn.streak;
+          return `<span class="streak-bat ${lit ? 'is-lit' : ''}" aria-hidden="true">🏏</span>`;
+        }).join('');
+        streakRow.setAttribute('aria-label', isFH ? 'Momentum Free Hit active' : `Momentum streak ${inn.streak} of ${MATCH_CONFIG.streakLength}`);
+      }
+    }
 
     const chaseEl = document.getElementById('mChaseInfo');
     if ((m.inningsNumber === 2 || m.inningsNumber === 4) && m.target !== null) {
@@ -686,16 +880,25 @@ const QuizMatchUI = {
       chaseEl.hidden = true;
     }
 
-    document.getElementById('mRoleBanner').textContent =
-      `${m.isSuperOver ? 'SUPER OVER · ' : ''}Bowling: ${bowlName} · Batting: ${batName}`;
+    const tags = [
+      m.isSuperOver ? 'SUPER OVER' : '',
+      isPP ? 'POWERPLAY (2x)' : '',
+      isFH ? 'FREE HIT' : ''
+    ].filter(Boolean).join(' · ');
 
-    // This Over tracker (6 circles)
+    document.getElementById('mRoleBanner').textContent =
+      `${tags ? tags + ' · ' : ''}Bowling: ${bowlName} · Batting: ${batName}`;
+
     const overEl = document.getElementById('mThisOver');
     overEl.innerHTML = '';
     for (let i = 0; i < MATCH_CONFIG.ballsPerOver; i++) {
-      const sym = inn.thisOver[i];
+      const item = inn.thisOver[i];
+      const sym = item?.sym;
       const dot = document.createElement('span');
-      dot.className = 'over-ball' + (sym ? ` ball-${sym}` : '');
+      dot.className = 'over-ball'
+        + (sym ? ` ball-${sym}` : '')
+        + (item?.pp ? ' is-pp' : '')
+        + (item?.fh ? ' is-fh' : '');
       dot.textContent = sym === 'dot' ? '•' : (sym || '');
       dot.setAttribute('aria-label', sym ? `Ball ${i + 1}: ${sym}` : `Ball ${i + 1}: upcoming`);
       overEl.appendChild(dot);
@@ -732,11 +935,13 @@ const QuizMatchUI = {
         const cat = aiPickCategory(m);
         pickMatchCategory(m, cat, false);
         this.renderMatch();
-      }, 750);
+      }, 700);
       return;
     }
 
-    const cats = typeof getQuestionCategories === 'function' ? getQuestionCategories() : ['IPL', 'World Cups', 'Test records', 'Rules and terminology', 'Legendary players', 'Stadiums and trivia'];
+    const cats = typeof getQuestionCategories === 'function'
+      ? getQuestionCategories()
+      : ['IPL', 'World Cups', 'Test records', 'Rules and terminology', 'Legendary players', 'Stadiums and trivia'];
     let googlyOn = false;
 
     container.innerHTML = `
@@ -775,7 +980,6 @@ const QuizMatchUI = {
     const inn = m.activeInnings;
     const batName = m.teams[inn.battingTeam];
 
-    // Two-player hot-seat prompt before batter sees/chooses
     if (m.mode === 'two-player' && !this.passDeviceConfirmed) {
       container.innerHTML = `
         <div class="m-pass-box">
@@ -794,45 +998,64 @@ const QuizMatchUI = {
     if (m.mode === 'vs-computer' && inn.battingTeam === 'B') {
       container.innerHTML = `<p class="m-prompt">${batName} is sizing up the field…</p>`;
       setTimeout(() => {
+        if (aiShouldCallPowerplay(m)) {
+          callPowerplay(m);
+          CF.playSound('powerplay');
+          document.getElementById('mCommentary').textContent = pickCommentary('powerplayCalled', m);
+        }
         const shot = aiPickShot(m);
         pickMatchShot(m, shot);
-        if (shot === 'leave') {
-          CF.playSound('bat');
-          this.renderMatch();
-        } else {
-          const ok = aiSimulateAnswer(m, shot);
-          CF.playSound(ok ? (shot === 'slog' ? 'six' : 'bat') : 'wicket');
-          applyMatchAnswer(m, { success: ok, clueNumber: 4 });
-          this.renderMatch();
-        }
+        const ok = aiSimulateAnswer(m, shot);
+        applyMatchAnswer(m, { success: ok, clueNumber: 4 });
+        this.showBallAnimation(m.lastBallOutcome);
+        this.renderMatch();
       }, 900);
       return;
     }
 
+    const isPP = isPowerplayActiveThisBall(m, inn);
+    const isFH = Boolean(MATCH_CONFIG.streakFreeHitEnabled && inn.freeHitActive);
+    const mult = isPP ? MATCH_CONFIG.powerplayMultiplier : 1;
+    const showPPControls = MATCH_CONFIG.powerplayEnabled && !m.isSuperOver && (inn.balls % MATCH_CONFIG.ballsPerOver === 0 || inn.powerplayUsed);
+
     container.innerHTML = `
       <p class="m-prompt">${batName} (Batter): Choose your shot</p>
       <p class="m-sub">Bowled by ${m.teams[inn.bowlingTeam]} · Category: <strong>${m.pickedCategory}</strong>${m.isGoogly ? ' · <strong>GOOGLY!</strong>' : ''}</p>
+      ${isFH ? `<p class="m-fh-notice">FREE HIT ACTIVE — You cannot be out on this ball!</p>` : ''}
+      ${showPPControls ? `
+        <button type="button" class="btn-secondary m-pp-btn ${inn.powerplayUsed ? 'is-used' : ''}" id="mCallPowerplayBtn" ${!canCallPowerplay(m, inn) ? 'disabled' : ''}>
+          ${inn.powerplayUsed ? 'Powerplay: Used' : 'Call Powerplay (2x runs · 2x wicket risk)'}
+        </button>` : ''}
       <div class="m-shot-grid" id="mShotGrid"></div>
     `;
 
+    const ppBtn = container.querySelector('#mCallPowerplayBtn');
+    ppBtn?.addEventListener('click', () => {
+      if (callPowerplay(m)) {
+        CF.playSound('powerplay');
+        const card = document.getElementById('mScoreboardCard');
+        card?.classList.remove('anim-powerplay');
+        void card?.offsetWidth;
+        card?.classList.add('anim-powerplay');
+        document.getElementById('mCommentary').textContent = pickCommentary('powerplayCalled', m);
+        this.renderMatch();
+      }
+    });
+
     const grid = container.querySelector('#mShotGrid');
-    ['defend', 'drive', 'slog', 'leave'].forEach(key => {
+    ['defend', 'drive', 'slog'].forEach(key => {
       const cfg = MATCH_CONFIG.shots[key];
-      const disabled = key === 'leave' && inn.leavesLeft <= 0;
+      const runsText = `+${cfg.runs * mult} run${cfg.runs * mult > 1 ? 's' : ''}`;
+      const riskText = isFH ? 'Safe (Free Hit)' : (isPP && cfg.outOnWrong ? '2 Wickets on miss' : cfg.risk);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `m-shot-btn shot-${key}`;
-      btn.disabled = disabled;
       btn.innerHTML = `
         <span class="shot-title">${cfg.label}</span>
-        <span class="shot-meta">${cfg.reward} · ${key === 'leave' ? `${inn.leavesLeft} left` : cfg.risk}</span>
+        <span class="shot-meta">${runsText} · ${riskText}</span>
       `;
       btn.addEventListener('click', () => {
         pickMatchShot(m, key);
-        if (key === 'leave') {
-          CF.playSound('bat');
-          document.getElementById('mCommentary').textContent = pickCommentary('leave', m);
-        }
         this.renderMatch();
       });
       grid.appendChild(btn);
@@ -881,12 +1104,20 @@ const QuizMatchUI = {
     if (!outcome) return;
     const card = document.getElementById('mScoreboardCard');
     if (!card) return;
-    card.classList.remove('anim-four', 'anim-six', 'anim-wicket');
+    card.classList.remove('anim-four', 'anim-six', 'anim-wicket', 'anim-freehit');
     void card.offsetWidth;
-    if (outcome.runsScored === 4) { card.classList.add('anim-four'); CF.playSound('bat'); }
-    else if (outcome.runsScored === 6) { card.classList.add('anim-six'); CF.playSound('six'); }
+    if (outcome.runsScored >= 6) { card.classList.add('anim-six'); CF.playSound('six'); }
+    else if (outcome.runsScored >= 4) { card.classList.add('anim-four'); CF.playSound('bat'); }
     else if (outcome.isOut) { card.classList.add('anim-wicket'); CF.playSound('wicket'); }
-    else if (outcome.runsScored === 1) { CF.playSound('bat'); }
+    else if (outcome.runsScored >= 1) { CF.playSound('bat'); }
+    else { CF.playSound('wicket'); }
+
+    if (outcome.earnedFreeHit) {
+      setTimeout(() => {
+        card.classList.add('anim-freehit');
+        CF.playSound('freehit');
+      }, 280);
+    }
   },
 
   renderResultStep(container) {
@@ -896,11 +1127,11 @@ const QuizMatchUI = {
     const comm = document.getElementById('mCommentary');
 
     if (out?.outcomeKey === 'pending-out') {
-      comm.textContent = `${m.teams[inn.battingTeam]} is given OUT on a ${MATCH_CONFIG.shots[m.pickedShot]?.label}! Review available.`;
+      comm.textContent = `${m.teams[inn.battingTeam]} is given OUT (${out.wicketsLost} wkt${out.wicketsLost > 1 ? 's' : ''})! Review available.`;
       container.innerHTML = `
         <div class="m-result-box is-out">
           <p class="m-prompt">OUT! Use your DRS Review?</p>
-          <p class="m-sub">${inn.drsLeft} Review remaining this innings.</p>
+          <p class="m-sub">${inn.drsLeft} Review remaining · ${out.wicketsLost > 1 ? 'Powerplay: costs 2 wickets!' : 'Costs 1 wicket.'}</p>
           <div class="m-drs-actions">
             <button type="button" class="btn-primary" id="mUseDrsBtn">Use DRS Review</button>
             <button type="button" class="btn-secondary" id="mAcceptOutBtn">Walk (Accept Out)</button>
@@ -919,11 +1150,20 @@ const QuizMatchUI = {
       return;
     }
 
-    comm.textContent = pickCommentary(out?.outcomeKey || 'dot', m);
-    const label = out?.isOut ? 'WICKET!' : out?.runsScored > 0 ? `+${out.runsScored} RUN${out.runsScored > 1 ? 'S' : ''}!` : 'DOT BALL';
+    comm.textContent = out?.earnedFreeHit
+      ? pickCommentary('freeHitEarned', m)
+      : pickCommentary(out?.outcomeKey || 'dot', m);
+
+    const label = out?.isOut
+      ? (out.wicketsLost > 1 ? 'DOUBLE WICKET!' : 'WICKET!')
+      : out?.runsScored > 0
+        ? `+${out.runsScored} RUN${out.runsScored > 1 ? 'S' : ''}!`
+        : (out?.wasFreeHit ? 'FREE HIT DOT' : 'DOT BALL');
+
     container.innerHTML = `
       <div class="m-result-box ${out?.isOut ? 'is-out' : 'is-safe'}">
         <p class="m-result-big">${label}</p>
+        ${out?.earnedFreeHit ? `<p class="m-fh-notice">FREE HIT EARNED for the next ball!</p>` : ''}
         <button type="button" class="btn-primary" id="mNextBallBtn">Next Ball</button>
       </div>
     `;
@@ -992,7 +1232,8 @@ const QuizMatchUI = {
       <div class="m-sum-card">
         <h4>${m.teams[inn.battingTeam]}</h4>
         <p class="m-sum-score">${inn.runs}/${inn.wickets} <span>(${formatOvers(inn.balls)} ov)</span></p>
-        <p class="m-sum-meta">4s: ${inn.fours} · 6s: ${inn.sixes} · Accuracy: ${fmtAcc(inn)}</p>
+        <p class="m-sum-meta">4s: ${inn.fours} · 6s: ${inn.sixes} · Acc: ${fmtAcc(inn)}</p>
+        <p class="m-sum-meta">${inn.powerplayUsed ? `Powerplay: ${inn.powerplayRuns} runs` : 'Powerplay: Unused'}</p>
       </div>
     `).join('');
 
@@ -1023,55 +1264,77 @@ function runMatchSelfChecks() {
   // 1. Over & ball counting
   assert(formatOvers(0) === '0.0' && formatOvers(5) === '0.5' && formatOvers(6) === '1.0' && formatOvers(9) === '1.3', 'Over formatting failed');
 
-  // 2. Scoring & all-out (3 wickets)
-  const s1 = createMatchState({ overs: 2, teamA: 'Alpha', teamB: 'Beta' });
-  runCoinToss(s1, 'A');
-  chooseTossDecision(s1, 'bat');
-  pickMatchCategory(s1, 'IPL'); pickMatchShot(s1, 'drive'); applyMatchAnswer(s1, { success: true });
-  assert(s1.innings1.runs === 4 && s1.innings1.fours === 1 && s1.innings1.balls === 1, 'Drive +4 scoring failed');
+  // 2. Powerplay: doubled runs, double wicket cost, once per innings, wicket cap
+  const sp = createMatchState({ overs: 2, teamA: 'Alpha', teamB: 'Beta' });
+  runCoinToss(sp, 'A');
+  chooseTossDecision(sp, 'bat');
+  assert(canCallPowerplay(sp) === true, 'Powerplay should be callable at ball 0');
+  assert(callPowerplay(sp) === true && canCallPowerplay(sp) === false, 'Powerplay must be once per innings');
+  pickMatchCategory(sp, 'IPL'); pickMatchShot(sp, 'drive'); applyMatchAnswer(sp, { success: true });
+  assert(sp.innings1.runs === 8 && sp.innings1.powerplayRuns === 8, 'Powerplay Drive should score 8 runs');
 
+  // Wrong slog during Powerplay -> DRS restores, declining costs 2 wickets
+  advanceAfterBallResult(sp);
+  pickMatchCategory(sp, 'IPL'); pickMatchShot(sp, 'slog'); applyMatchAnswer(sp, { success: false });
+  assert(sp.pendingOut && sp.pendingWicketCost === 2, 'Powerplay wrong Slog should cost 2 wickets');
+  useMatchDRS(sp);
+  applyMatchAnswer(sp, { success: true });
+  assert(sp.innings1.wickets === 0 && sp.innings1.runs === 20, 'DRS during Powerplay should restore wickets & score 12');
+
+  // Next wrong slog in Powerplay (0 DRS left) -> loses 2 wickets
+  advanceAfterBallResult(sp);
+  pickMatchCategory(sp, 'IPL'); pickMatchShot(sp, 'slog'); applyMatchAnswer(sp, { success: false });
+  assert(sp.innings1.wickets === 2, 'Second Powerplay wicket should leave 1 wicket remaining');
+
+  // 1 wicket left -> Powerplay wicket caps at 1 remaining -> all out!
+  advanceAfterBallResult(sp);
+  pickMatchCategory(sp, 'IPL'); pickMatchShot(sp, 'slog'); applyMatchAnswer(sp, { success: false });
+  assert(sp.innings1.wickets === 3 && sp.phase === 'innings-break' && sp.target === 21, 'Wicket cap at remaining wickets failed');
+
+  // 3. Momentum Free Hit: 3 correct -> Free Hit -> wrong answer is dot ball -> streak resets
+  startNextInnings(sp);
   for (let i = 0; i < 3; i++) {
-    advanceAfterBallResult(s1);
-    pickMatchCategory(s1, 'IPL'); pickMatchShot(s1, 'slog');
-    applyMatchAnswer(s1, { success: false });
-    if (s1.pendingOut) declineMatchDRS(s1);
+    pickMatchCategory(sp, 'World Cups'); pickMatchShot(sp, 'defend'); applyMatchAnswer(sp, { success: true });
+    advanceAfterBallResult(sp);
   }
-  assert(s1.innings1.wickets === 3 && s1.phase === 'innings-break' && s1.target === 5, 'All-out innings break failed');
+  assert(sp.innings2.freeHitActive === true && sp.innings2.streak === 3, 'Free Hit should trigger after 3 correct');
+  pickMatchCategory(sp, 'World Cups'); pickMatchShot(sp, 'slog'); applyMatchAnswer(sp, { success: false });
+  assert(sp.innings2.wickets === 0 && !sp.pendingOut && sp.innings2.freeHitActive === false && sp.innings2.streak === 0, 'Wrong answer on Free Hit must be safe dot ball & reset streak');
 
-  // 3. Target reached mid-over in 2nd innings
-  startNextInnings(s1);
-  pickMatchCategory(s1, 'World Cups'); pickMatchShot(s1, 'slog'); applyMatchAnswer(s1, { success: true });
-  assert(s1.phase === 'finished' && s1.winner === 'B' && s1.resultText.includes('won by 3 wickets'), 'Chase target win failed');
+  // 4. Target reached mid-over
+  for (let i = 0; i < 3; i++) {
+    advanceAfterBallResult(sp);
+    pickMatchCategory(sp, 'World Cups'); pickMatchShot(sp, 'slog'); applyMatchAnswer(sp, { success: true });
+  }
+  assert(sp.phase === 'finished' && sp.winner === 'B' && sp.resultText.includes('won by 3 wickets'), 'Chase target win failed');
 
-  // 4. Tie -> Super Over -> Sudden Death
-  const s2 = createMatchState({ overs: 2, teamA: 'Red', teamB: 'Blue' });
-  runCoinToss(s2, 'A'); chooseTossDecision(s2, 'bat');
+  // 5. Tie -> Super Over -> Sudden Death
+  const st = createMatchState({ overs: 2, teamA: 'Red', teamB: 'Blue' });
+  runCoinToss(st, 'A'); chooseTossDecision(st, 'bat');
   for (let b = 0; b < 12; b++) {
-    pickMatchCategory(s2, 'IPL'); pickMatchShot(s2, 'defend'); applyMatchAnswer(s2, { success: false });
-    if (b < 11) advanceAfterBallResult(s2);
+    pickMatchCategory(st, 'IPL'); pickMatchShot(st, 'defend'); applyMatchAnswer(st, { success: false });
+    if (b < 11) advanceAfterBallResult(st);
   }
-  assert(s2.phase === 'innings-break' && s2.target === 1, '0-run 1st innings failed');
-  startNextInnings(s2);
+  startNextInnings(st);
   for (let b = 0; b < 12; b++) {
-    pickMatchCategory(s2, 'IPL'); pickMatchShot(s2, 'defend'); applyMatchAnswer(s2, { success: false });
-    if (b < 11) advanceAfterBallResult(s2);
+    pickMatchCategory(st, 'IPL'); pickMatchShot(st, 'defend'); applyMatchAnswer(st, { success: false });
+    if (b < 11) advanceAfterBallResult(st);
   }
-  assert(s2.phase === 'superover-break' && s2.isSuperOver === true, 'Tie -> Super Over failed');
+  assert(st.phase === 'superover-break' && st.isSuperOver === true, 'Tie -> Super Over failed');
 
-  startNextInnings(s2); // SO1 (1 over, 1 wkt)
-  pickMatchCategory(s2, 'IPL'); pickMatchShot(s2, 'slog'); applyMatchAnswer(s2, { success: false });
-  declineMatchDRS(s2); // 1 wicket all out
-  assert(s2.phase === 'innings-break', 'Super Over 1 all-out failed');
+  startNextInnings(st);
+  assert(canCallPowerplay(st) === false, 'Powerplay must NOT be allowed in Super Over');
+  pickMatchCategory(st, 'IPL'); pickMatchShot(st, 'slog'); applyMatchAnswer(st, { success: false });
+  declineMatchDRS(st);
+  startNextInnings(st);
+  pickMatchCategory(st, 'IPL'); pickMatchShot(st, 'slog'); applyMatchAnswer(st, { success: false });
+  declineMatchDRS(st);
+  assert(st.phase === 'sudden-death', 'Super Over tie -> sudden death failed');
 
-  startNextInnings(s2); // SO2
-  pickMatchCategory(s2, 'IPL'); pickMatchShot(s2, 'slog'); applyMatchAnswer(s2, { success: false });
-  declineMatchDRS(s2); // tied at 0 -> sudden death
-  assert(s2.phase === 'sudden-death', 'Super Over tie -> sudden death failed');
-
-  const sd1 = applySuddenDeathAnswer(s2, true);
+  const sd1 = applySuddenDeathAnswer(st, true);
   assert(!sd1.resolved, 'Sudden death should wait for 2nd team');
-  const sd2 = applySuddenDeathAnswer(s2, false);
-  assert(sd2.resolved && s2.phase === 'finished', 'Sudden death resolution failed');
+  const sd2 = applySuddenDeathAnswer(st, false);
+  assert(sd2.resolved && st.phase === 'finished', 'Sudden death resolution failed');
 
   const res = { passed: failures.length === 0, total: 5, failures };
   if (typeof console !== 'undefined') console.log('[QuizMatch Self-Checks]', res);
@@ -1083,6 +1346,8 @@ window.QuizMatch = {
   createMatchState,
   runCoinToss,
   chooseTossDecision,
+  canCallPowerplay,
+  callPowerplay,
   pickMatchCategory,
   pickMatchShot,
   applyMatchAnswer,

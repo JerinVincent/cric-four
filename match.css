@@ -256,3 +256,61 @@
 @media (max-width: 380px) {
   .m-cat-grid, .m-shot-grid, .m-summary-cards { grid-template-columns: 1fr; }
 }
+
+/* ── Powerplay & Momentum Free Hit Badges / Animations ──── */
+.m-badges-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+
+.m-status-pill {
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  padding: .2rem .65rem;
+  border-radius: 999px;
+}
+.m-pp-pill {
+  background: rgba(242, 165, 65, .24);
+  color: var(--ember-amber);
+  border: 1px solid var(--ember-amber);
+}
+.m-fh-pill {
+  background: rgba(45, 226, 230, .24);
+  color: var(--spirit-teal);
+  border: 1px solid var(--spirit-teal);
+}
+
+.m-streak-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .4rem;
+  font-size: .82rem;
+  color: var(--text-muted);
+}
+.streak-bats { display: inline-flex; gap: .25rem; }
+.streak-bat { opacity: .28; filter: grayscale(1); transition: opacity .25s ease, filter .25s ease; }
+.streak-bat.is-lit { opacity: 1; filter: none; }
+
+.over-ball.is-pp { box-shadow: 0 0 0 1.5px var(--ember-amber); }
+.over-ball.is-fh { box-shadow: 0 0 0 1.5px var(--spirit-teal); }
+
+.m-pp-btn { min-height: 44px; font-size: .9rem; }
+.m-pp-btn.is-used { opacity: .45; }
+.m-fh-notice {
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--spirit-teal);
+  text-align: center;
+  padding: .35rem .65rem;
+  border-radius: 999px;
+  background: rgba(45, 226, 230, .14);
+  border: 1px solid rgba(45, 226, 230, .4);
+}
+
+.m-scoreboard.anim-powerplay { box-shadow: 0 0 34px rgba(242, 165, 65, .65); }
+.m-scoreboard.anim-freehit   { box-shadow: 0 0 34px rgba(45, 226, 230, .7); }

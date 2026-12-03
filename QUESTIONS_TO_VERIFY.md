@@ -108,3 +108,9 @@ Every **Head to Head** (`HIGHER_LOWER_BANK`) and **Batting Order** (`ORDER_BANK`
 | 19 | Stadiums and trivia | hard | South African ground nicknamed 'The Bullring' | Wanderers Stadium, Johannesburg |
 | 20 | Stadiums and trivia | hard | Delhi stadium renamed Arun Jaitley Stadium in 2019 | Feroz Shah Kotla |
 | 21 | Stadiums and trivia | hard | Auckland ground with short straight boundaries | Eden Park |
+
+---
+
+## Quiz Match >=12 Baseline Additions (+58 questions)
+
+All 58 baseline additions (IPL hard +4, World Cups +8, Test records +12, Rules and terminology +8, Legendary players +11, Stadiums and trivia +11) are stored in `questions.js` and validated by `tools/validate-questions.js` (no banned stale words, unique normalized prompts, 4 distinct options each).

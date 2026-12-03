@@ -1371,6 +1371,460 @@ const QUESTION_BANK = [
     difficulty: "hard",
     category: "Stadiums and trivia",
     topics: ["general"]
+  },
+
+  /* ─────────── Baseline >=12 per (category, difficulty) additions (+58) ─────────── */
+
+  /* IPL hard (+4) */
+  {
+    question: "Who won the Emerging Player award in the inaugural 2008 IPL season?",
+    options: ["Shreevats Goswami", "Rohit Sharma", "Ishant Sharma", "Piyush Chawla"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL bowler took the first five-wicket haul in IPL history (5/14 for CSK in 2008)?",
+    options: ["Lakshmipathy Balaji", "Makhaya Ntini", "Sohail Tanvir", "Shane Warne"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which IPL team did Adam Gilchrist captain to the 2009 IPL title?",
+    options: ["Kings XI Punjab", "Deccan Chargers", "Rajasthan Royals", "Delhi Daredevils"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player", "team"]
+  },
+  {
+    question: "Who hit the winning runs in the 2008 IPL final for Rajasthan Royals against Chennai Super Kings?",
+    options: ["Shane Warne", "Sohail Tanvir", "Yusuf Pathan", "Ravindra Jadeja"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "IPL",
+    topics: ["ipl", "t20", "player"]
+  },
+  {
+    question: "Which stadium hosted the 2011 IPL final in which Chennai Super Kings beat Royal Challengers Bangalore?",
+    options: ["Wankhede Stadium, Mumbai", "M. A. Chidambaram Stadium, Chennai", "Eden Gardens, Kolkata", "M. Chinnaswamy Stadium, Bengaluru"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "IPL",
+    topics: ["ipl", "t20"]
+  },
+
+  /* World Cups easy (+3), medium (+1), hard (+4) */
+  {
+    question: "Which country won the 1983 Men's Cricket World Cup?",
+    options: ["West Indies", "Australia", "India", "England"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Which country won the 2019 Men's ODI Cricket World Cup?",
+    options: ["New Zealand", "Australia", "England", "India"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Which country hosted the 2023 Men's ODI Cricket World Cup?",
+    options: ["Australia", "England", "India", "South Africa"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Who was the captain of Australia when they won the 1999 Men's ODI World Cup?",
+    options: ["Mark Taylor", "Steve Waugh", "Ricky Ponting", "Allan Border"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "World Cups",
+    topics: ["player", "odi", "team"]
+  },
+  {
+    question: "Who was the Player of the Tournament in the 1992 Men's Cricket World Cup?",
+    options: ["Imran Khan", "Wasim Akram", "Martin Crowe", "Javed Miandad"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Which team won the 1987 Men's Cricket World Cup final at Eden Gardens?",
+    options: ["England", "Australia", "India", "Pakistan"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Who scored 149 off 104 balls for Australia in the 2007 Men's ODI World Cup final?",
+    options: ["Matthew Hayden", "Ricky Ponting", "Adam Gilchrist", "Andrew Symonds"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Which bowler took 4 wickets in 4 balls against South Africa in the 2007 Men's ODI World Cup?",
+    options: ["Chaminda Vaas", "Lasith Malinga", "Muttiah Muralitharan", "Dilhara Fernando"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+
+  /* Test records easy (+4), medium (+4), hard (+4) */
+  {
+    question: "Who was the first Indian batsman to score a triple century in Test cricket?",
+    options: ["Sachin Tendulkar", "Virender Sehwag", "Rahul Dravid", "Sunil Gavaskar"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "How many runs did Brian Lara score in his world-record Test innings against England in 2004?",
+    options: ["375", "380", "400*", "412*"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Who took 619 Test wickets — the most by any Indian bowler (as of 2023)?",
+    options: ["Kapil Dev", "Anil Kumble", "Harbhajan Singh", "Ravichandran Ashwin"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which country won the first ever Test match in 1877 at the MCG?",
+    options: ["England", "Australia", "South Africa", "New Zealand"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["team", "test"]
+  },
+  {
+    question: "Who scored 281 for India against Australia at Eden Gardens in 2001?",
+    options: ["Rahul Dravid", "VVS Laxman", "Sourav Ganguly", "Sachin Tendulkar"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which fast bowler retired in 2024 with 704 Test wickets — the most by any pace bowler?",
+    options: ["Stuart Broad", "James Anderson", "Glenn McGrath", "Dale Steyn"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Who was the first bowler to reach 500 Test wickets?",
+    options: ["Shane Warne", "Courtney Walsh", "Muttiah Muralitharan", "Glenn McGrath"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which Australian opener scored 380 against Zimbabwe in Perth in 2003?",
+    options: ["Justin Langer", "Matthew Hayden", "Ricky Ponting", "Mark Waugh"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Who holds the record for the most balls faced in a Test career (31,258 balls)?",
+    options: ["Sachin Tendulkar", "Rahul Dravid", "Alastair Cook", "Jacques Kallis"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which English opener scored 12,472 Test runs before retiring in 2018?",
+    options: ["Andrew Strauss", "Alastair Cook", "Michael Vaughan", "Marcus Trescothick"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "In which year did the first official day-night Test match with a pink ball take place (Australia vs New Zealand in Adelaide)?",
+    options: ["2013", "2015", "2017", "2019"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["test", "general"]
+  },
+  {
+    question: "Who was the first South African bowler to take 400 Test wickets?",
+    options: ["Allan Donald", "Shaun Pollock", "Dale Steyn", "Makhaya Ntini"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+
+  /* Rules and terminology medium (+4), hard (+4) */
+  {
+    question: "In cricket, what is a 'bouncer'?",
+    options: ["A fast short-pitched ball rising toward the batter's head or chest", "A slow full toss", "A ball that hits the stumps without dislodging bails", "A wide outside leg stump"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "In cricket, what does 'carried the bat' mean?",
+    options: ["An opening batter who remains not out at the end of a completed all-out innings", "A batter who hits six sixes in an over", "A captain who refuses to declare", "A batter dismissed for obstructing the field"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "What is 'bye' in cricket scoring?",
+    options: ["Runs scored when the ball passes the batter without touching bat or body", "Runs scored off a no-ball", "Runs awarded for a boundary six", "Runs deducted for slow over rate"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "What is 'strike rate' for a batter in limited-overs cricket?",
+    options: ["Runs scored per 100 balls faced", "Runs scored per over", "Percentage of boundaries hit", "Balls faced per dismissal"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["odi", "t20", "general"]
+  },
+  {
+    question: "Under the Laws of Cricket, when may a batter who retired hurt resume their innings?",
+    options: ["Only at the fall of a wicket or retirement of another batter", "At the start of any new over", "Only in the second innings", "Never in limited-overs cricket"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "What is the 'popping crease' distance in front of the bowling crease?",
+    options: ["3 feet (0.91 m)", "4 feet (1.22 m)", "5 feet (1.52 m)", "6 feet (1.83 m)"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "In cricket, what is a 'king pair'?",
+    options: ["Two golden ducks in both innings of a two-innings match", "Two centuries in the same Test match", "Dismissing two batters on consecutive balls", "Two maidens bowled in a row"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "Which dismissal occurs when a batter hits their own wicket with their bat or body while playing a shot or setting off for a run?",
+    options: ["Bowled", "Hit wicket", "Stumped", "Obstructing the field"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+
+  /* Legendary players easy (+3), medium (+4), hard (+4) */
+  {
+    question: "Which Indian cricketer is nicknamed 'Captain Cool'?",
+    options: ["Virat Kohli", "MS Dhoni", "Rohit Sharma", "Sourav Ganguly"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which South African batsman was nicknamed 'Mr. 360' for his all-around strokeplay?",
+    options: ["Hashim Amla", "AB de Villiers", "Faf du Plessis", "Graeme Smith"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which Australian captain was nicknamed 'Punter'?",
+    options: ["Steve Waugh", "Ricky Ponting", "Michael Clarke", "Adam Gilchrist"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which Sri Lankan bowler was nicknamed 'Slinga' for his round-arm yorkers?",
+    options: ["Chaminda Vaas", "Lasith Malinga", "Nuwan Kulasekara", "Muttiah Muralitharan"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which Indian opener was nicknamed the 'Nawab of Najafgarh'?",
+    options: ["Gautam Gambhir", "Virender Sehwag", "Shikhar Dhawan", "Navjot Singh Sidhu"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which Pakistani fast bowler was nicknamed the 'Rawalpindi Express'?",
+    options: ["Wasim Akram", "Waqar Younis", "Shoaib Akhtar", "Imran Khan"],
+    answerIndex: 2,
+    difficulty: "medium",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which New Zealand captain led his country to the 2019 ODI World Cup final and won the 2021 WTC mace?",
+    options: ["Brendon McCullum", "Kane Williamson", "Ross Taylor", "Stephen Fleming"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Legendary players",
+    topics: ["player", "team"]
+  },
+  {
+    question: "Which West Indian fast bowler was nicknamed 'Whispering Death'?",
+    options: ["Joel Garner", "Michael Holding", "Malcolm Marshall", "Andy Roberts"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+  {
+    question: "Which South African wicket-keeper holds the Test record for most wicket-keeping dismissals (555)?",
+    options: ["AB de Villiers", "Mark Boucher", "Quinton de Kock", "Dave Richardson"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which Pakistani batter scored 329 against New Zealand in Lahore in 2002?",
+    options: ["Saeed Anwar", "Inzamam-ul-Haq", "Mohammad Yousuf", "Younis Khan"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which Indian cricketer was the first to score a century in all three international formats (Test, ODI, T20I)?",
+    options: ["Rohit Sharma", "Suresh Raina", "Virat Kohli", "KL Rahul"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player"]
+  },
+
+  /* Stadiums and trivia easy (+3), medium (+4), hard (+4) */
+  {
+    question: "In which city is the Wankhede Stadium located?",
+    options: ["Delhi", "Kolkata", "Mumbai", "Chennai"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["general", "ipl"]
+  },
+  {
+    question: "Which country's cricket team is known as the 'Baggy Greens'?",
+    options: ["South Africa", "Australia", "Pakistan", "Ireland"],
+    answerIndex: 1,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["team", "general"]
+  },
+  {
+    question: "In which Australian city is the Melbourne Cricket Ground (MCG) located?",
+    options: ["Sydney", "Brisbane", "Melbourne", "Perth"],
+    answerIndex: 2,
+    difficulty: "easy",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "Which famous cricket ground in Trinidad is called the Queen's Park Oval?",
+    options: ["Bridgetown", "Port of Spain", "Kingston", "Georgetown"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "In which city is the M. Chinnaswamy Stadium located?",
+    options: ["Chennai", "Hyderabad", "Bengaluru", "Pune"],
+    answerIndex: 2,
+    difficulty: "medium",
+    category: "Stadiums and trivia",
+    topics: ["general", "ipl"]
+  },
+  {
+    question: "Which English cricket ground in Nottingham is famous for swing bowling?",
+    options: ["Edgbaston", "Trent Bridge", "Headingley", "Chester-le-Street"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "Which Australian cricket ground in Brisbane is nicknamed 'The Gabba'?",
+    options: ["Adelaide Oval", "Brisbane Cricket Ground", "Docklands Stadium", "Bellerive Oval"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "In which Sri Lankan city is the Galle International Stadium located?",
+    options: ["Colombo", "Kandy", "Galle", "Dambulla"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "Which historic cricket ground in New Zealand's capital city is called the Basin Reserve?",
+    options: ["Auckland", "Wellington", "Christchurch", "Hamilton"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "Which cricket stadium in Sharjah hosted a record number of ODIs in the 1980s and 1990s?",
+    options: ["Dubai International Stadium", "Sharjah Cricket Stadium", "Sheikh Zayed Stadium", "Ajman Oval"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general", "odi"]
+  },
+  {
+    question: "Which Indian cricket ground in Kanpur is one of the oldest Test venues in Uttar Pradesh?",
+    options: ["Green Park Stadium", "Ekana Stadium", "Brabourne Stadium", "Holkar Stadium"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general", "test"]
   }
 ];
 

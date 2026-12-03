@@ -443,7 +443,7 @@
       <label for="matchTeamBInput" id="matchTeamBLabel">Team B</label>
       <input id="matchTeamBInput" type="text" maxlength="16" placeholder="Team B" autocomplete="off" />
     </div>
-    <p class="option-hint">3 wickets per side · 2 Leaves &amp; 1 DRS Review per innings</p>
+    <p class="option-hint">3 wickets per side · 1 Powerplay over · Momentum Free Hit · 1 DRS Review</p>
     <button type="button" id="matchStartTossBtn" class="btn-primary">Flip Coin &amp; Start</button>
   </div>
 
@@ -468,6 +468,14 @@
     <div class="m-score-main">
       <span class="m-score-num" id="mScore">0/0</span>
       <span class="m-overs-num" id="mOvers">0.0 / 2.0 ov</span>
+    </div>
+    <div class="m-badges-row">
+      <span class="m-status-pill m-pp-pill" id="mPowerplayBadge" hidden>POWERPLAY 2x</span>
+      <span class="m-status-pill m-fh-pill" id="mFreeHitBadge"   hidden>FREE HIT</span>
+    </div>
+    <div class="m-streak-row" id="mStreakRow">
+      <span>Streak</span>
+      <span class="streak-bats" id="mStreakBats"></span>
     </div>
     <p class="m-crr" id="mCrr">CRR 0.00</p>
     <p class="m-chase" id="mChaseInfo" hidden></p>
