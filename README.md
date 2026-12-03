@@ -81,6 +81,25 @@ When the board is completely full with no 4-in-a-row:
 
 ---
 
+## Quiz Match Rules
+
+1. **Match Length & Wickets:** 2 overs (default) or 5 overs, 6 balls per over, 3 wickets per side.
+2. **Coin Toss:** Winner chooses to bat or bowl first.
+3. **Every Ball:**
+   - **Bowler** picks a question category (plus optional 1-per-innings **Googly**).
+   - **Batter** picks a shot:
+     - **Defend:** Easy question → +1 run (safe dot ball on miss).
+     - **Drive:** Medium question → +4 runs (OUT on miss).
+     - **Slog:** Hard question → +6 runs (OUT on miss).
+   - **Powerplay (1/innings, batter's call at start of an over):** Doubles runs (`2 / 8 / 12`) and doubles wicket cost (`2` wickets, capped at remaining wickets).
+   - **Momentum Free Hit:** 3 consecutive correct answers earn a **Free Hit** on the next ball (cannot be out; miss = dot ball; streak resets).
+   - **DRS Review (1/innings):** Retry a fresh question after an out decision (not available on Free Hit).
+4. **Super Over:** Tied matches go to a 1-over, 1-wicket Super Over, followed by sudden-death trivia if still tied.
+5. **Tuning (`MATCH_CONFIG` in `match.js`):** All overs, wickets, shot runs, Powerplay multiplier/cost, Free Hit streak length, and AI probabilities live in `MATCH_CONFIG` and can be toggled on/off cleanly.
+6. **Question Validation:** Run `node tools/validate-questions.js` to validate format, duplicates, banned words, and category/difficulty counts.
+
+---
+
 ## Challenge Types & Tiers
 
 When **Challenges: Mixed** is selected (default), each turn picks a weighted random challenge (never repeating the same type more than twice in a row):

@@ -168,8 +168,15 @@
   <div class="card online-card" id="createPanel">
     <label for="onlineName">Your name</label>
     <input id="onlineName" type="text" maxlength="16" placeholder="Enter your name" autocomplete="nickname" autocapitalize="words" enterkeyhint="go" />
+    <div class="match-online-only" id="onlineMatchSettings" hidden>
+      <p class="option-label">Match Length</p>
+      <div class="overs-row" role="group" aria-label="Online match overs">
+        <button type="button" class="overs-btn active" data-online-overs="2" aria-pressed="true">2 Overs</button>
+        <button type="button" class="overs-btn"        data-online-overs="5" aria-pressed="false">5 Overs</button>
+      </div>
+    </div>
     <p id="createError" class="field-error" role="alert" hidden></p>
-    <p class="option-hint">Uses the difficulty and power-up settings from the home screen. You play red and go first.</p>
+    <p class="option-hint" id="onlineCreateHint">Uses the difficulty and settings from the home screen.</p>
     <button id="createRoomBtn" class="btn-primary">Create room</button>
   </div>
 
@@ -486,6 +493,7 @@
 
   <div class="card m-step-box" id="mStepBox"></div>
   <div class="card m-commentary" id="mCommentary" aria-live="polite">Match ready — pick a category to bowl!</div>
+  <button type="button" id="leaveOnlineMatchBtn" class="btn-ghost leave-btn" hidden>Leave game</button>
 </section>
 
 <section id="matchBreakScreen" class="screen" aria-label="Innings break">

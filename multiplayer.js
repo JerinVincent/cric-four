@@ -95,17 +95,21 @@ async function initOnlineMode() {
 }
 
 /** Create a new room as host. */
-async function createRoom(displayName, difficulty, powerupsOn, questionTopic = 'all', challengeMode = 'mixed') {
+async function createRoom(displayName, difficulty, powerupsOn, questionTopic = 'all', challengeMode = 'mixed', game = 'cricfour', overs = 2) {
   if (!mp.uid) return;
   const code    = generateRoomCode();
   const roomRef = ref(db, `rooms/${code}`);
 
+  const isMatch = game === 'match';
   const roomData = {
     hostUid:    mp.uid,
     guestUid:   null,
     hostName:   displayName || 'Host',
     guestName:  null,
     createdAt:  Date.now(),
+    game:       isMatch ? 'match' : 'cricfour',
+    matchSettings: isMatch ? { overs, difficulty } : null,
+    matchState:    isMatch ? createInitialOnlineMatchState(overs, difficulty) : null,
     difficulty,
     questionTopic,
     challengeMode,
@@ -239,9 +243,13 @@ async function rejoinRoom(code, data) {
   if (data.status === 'waiting') {
     showLobbyScreen(code, mp.role, myName);
   } else if (data.status === 'playing' || data.status === 'superover' || data.status === 'finished') {
-    CF.startOnlineRound(data, mp.playerSlot);
-    CF.showScreen('gameScreen');
-    setupLeaveButton();
+    if (data.game === 'match') {
+      enterOnlineMatch(data);
+    } else {
+      CF.startOnlineRound(data, mp.playerSlot);
+      CF.showScreen('gameScreen');
+      setupLeaveButton();
+    }
   }
 
   showToastFromMP('Reconnected to your game!');
@@ -591,6 +599,10 @@ function detachAllListeners() {
 function renderFromDB(data) {
   updateConnectionStatus('connected');
   if (mp.leaving) return;
+  if (data.game === 'match') {
+    renderMatchFromDB(data);
+    return;
+  }
   mp.currentMoveCount = data.moveCount || 0;
   CF.state.round = data.rematch?.round || 1;
 
@@ -1033,9 +1045,13 @@ function showLobbyScreen(code, role, name) {
       started = true;
       setTimeout(() => {
         unsub?.();
-        CF.startOnlineRound(latest, mp.playerSlot);
-        CF.showScreen('gameScreen');
-        setupLeaveButton();
+        if (latest?.game === 'match') {
+          enterOnlineMatch(latest);
+        } else {
+          CF.startOnlineRound(latest, mp.playerSlot);
+          CF.showScreen('gameScreen');
+          setupLeaveButton();
+        }
       }, role === 'host' ? 1400 : 700);
     }
   });
@@ -1318,11 +1334,23 @@ window.MP = {
 const $ = id => document.getElementById(id);
 const nameInput = () => ($('onlineName').value.trim()).slice(0, 16);
 
+let onlineMatchOvers = 2;
+document.querySelectorAll('.overs-btn[data-online-overs]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.overs-btn[data-online-overs]').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    onlineMatchOvers = parseInt(btn.dataset.onlineOvers, 10) || 2;
+  });
+});
+
 $('playOnlineBtn').addEventListener('click', async () => {
-  if (CF.state.selectedGame === 'match') {
-    showToastFromMP('Online Quiz Match arrives in Phase 2 — test Local or Vs Computer now, or switch to Cric Four for Online!', 4000);
-    return;
-  }
+  const isMatch = CF.state.selectedGame === 'match';
+  const matchSettingsEl = $('onlineMatchSettings');
+  if (matchSettingsEl) matchSettingsEl.hidden = !isMatch;
   CF.showScreen('onlineSetupScreen');
   showTab('create');
   if (!mp.uid) await initOnlineMode();
@@ -1350,7 +1378,7 @@ function submitCreate() {
   err.hidden = true;
   if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
   rememberName(name);
-  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled, CF.state.questionTopic, CF.state.challengeMode);
+  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled, CF.state.questionTopic, CF.state.challengeMode, CF.state.selectedGame || 'cricfour', onlineMatchOvers);
 }
 $('createRoomBtn').addEventListener('click', submitCreate);
 $('onlineName').addEventListener('keydown', e => { if (e.key === 'Enter') submitCreate(); });
@@ -1436,4 +1464,783 @@ $('lobbyLeaveBtn').addEventListener('click', () => {
 {
   const code = roomFromURL();
   if (code) { showJoinPending(code); initOnlineMode(); }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ONLINE QUIZ MATCH CONTROLLER
+   Stores compact question references { id, index, type, optionOrder }
+   in rooms/{code}/currentQuestion so state stays small.
+═══════════════════════════════════════════════════════════════ */
+
+let mpMatchPhaseTimer = null;
+let mpMatchRenderedKey = null;
+
+function clearOnlineMatchTimers() {
+  if (mpMatchPhaseTimer) { clearInterval(mpMatchPhaseTimer); mpMatchPhaseTimer = null; }
+}
+
+function createOnlineInnings(battingSlot, bowlingSlot, maxOvers, maxWickets) {
+  return {
+    battingSlot,
+    bowlingSlot,
+    maxOvers,
+    maxWickets,
+    runs: 0,
+    wickets: 0,
+    balls: 0,
+    fours: 0,
+    sixes: 0,
+    qAsked: 0,
+    qCorrect: 0,
+    drsLeft: QuizMatch.MATCH_CONFIG.drsLimit,
+    googlyLeft: QuizMatch.MATCH_CONFIG.googly.enabled ? QuizMatch.MATCH_CONFIG.googly.limitPerInnings : 0,
+    powerplayLeft: QuizMatch.MATCH_CONFIG.powerplayEnabled ? QuizMatch.MATCH_CONFIG.powerplayPerInnings : 0,
+    powerplayUsed: false,
+    powerplayActiveOver: -1,
+    powerplayRuns: 0,
+    streak: 0,
+    freeHit: false,
+    thisOver: {}
+  };
+}
+
+function createInitialOnlineMatchState(overs, difficulty, forcedFirstBat = null) {
+  const tossWinner = forcedFirstBat || (Math.random() < 0.5 ? 'X' : 'O');
+  return {
+    overs,
+    difficulty,
+    tossWinner,
+    innings1Bat: 'X',
+    innings1Bowl: 'O',
+    inningsNumber: 1,
+    isSuperOver: false,
+    target: null,
+    phase: forcedFirstBat ? 'bowler-pick' : 'toss-choice',
+    battingSlot: forcedFirstBat || 'X',
+    bowlingSlot: forcedFirstBat === 'O' ? 'X' : 'O',
+    pickedCategory: null,
+    pickedShot: null,
+    isGoogly: false,
+    isDRSRetry: false,
+    pendingOut: false,
+    pendingWicketCost: 0,
+    streak: 0,
+    freeHit: false,
+    phaseStartTime: Date.now(),
+    innings1: forcedFirstBat ? createOnlineInnings(forcedFirstBat, forcedFirstBat === 'X' ? 'O' : 'X', overs, QuizMatch.MATCH_CONFIG.wicketsPerSide) : null,
+    innings2: null,
+    superOver1: null,
+    superOver2: null,
+    suddenDeath: { active: false, phase: 'X', xCorrect: null },
+    lastBallOutcome: null,
+    winner: null,
+    resultText: ''
+  };
+}
+
+function getActiveOnlineInnings(ms) {
+  if (!ms) return null;
+  if (ms.inningsNumber === 1) return ms.innings1;
+  if (ms.inningsNumber === 2) return ms.innings2;
+  if (ms.inningsNumber === 3) return ms.superOver1;
+  if (ms.inningsNumber === 4) return ms.superOver2;
+  return null;
+}
+
+function enterOnlineMatch(data) {
+  mpMatchRenderedKey = null;
+  clearOnlineMatchTimers();
+  CF.showScreen('matchScreen');
+  const leaveBtn = document.getElementById('leaveOnlineMatchBtn');
+  if (leaveBtn) {
+    leaveBtn.hidden = false;
+    leaveBtn.onclick = () => {
+      if (confirm('Leave the match? Your opponent will win by forfeit.')) {
+        clearOnlineMatchTimers();
+        leaveRoom();
+      }
+    };
+  }
+  renderMatchFromDB(data);
+}
+
+function buildCompactQuestionRef(category, difficulty, isGoogly, usedDB) {
+  if (isGoogly && typeof WHOAMI_BANK !== 'undefined') {
+    const picked = pickChallengeQuestion('whoami', difficulty, 'all', usedDB || {});
+    const idx = WHOAMI_BANK.indexOf(picked.raw);
+    const perm = shuffleArray([0, 1, 2, 3]);
+    return {
+      ref: { type: 'whoami', index: Math.max(0, idx), id: picked.raw.id || `whoami_${idx}`, optionOrder: perm, category: picked.raw.category, difficulty: picked.raw.difficulty },
+      key: picked.key
+    };
+  }
+  const picked = pickMatchQuestion(category, difficulty, usedDB || {});
+  const idx = QUESTION_BANK.indexOf(picked.raw);
+  const perm = shuffleArray([0, 1, 2, 3]);
+  return {
+    ref: { type: 'classic', index: Math.max(0, idx), id: picked.raw.id || `match_${idx}`, optionOrder: perm, category: picked.raw.category, difficulty: picked.raw.difficulty },
+    key: picked.key
+  };
+}
+
+function resolveOnlineMatchQuestion(qRef) {
+  if (!qRef) return null;
+  if (qRef.type === 'whoami' && typeof WHOAMI_BANK !== 'undefined') {
+    const raw = WHOAMI_BANK[qRef.index] || WHOAMI_BANK[0];
+    const order = qRef.optionOrder || [0, 1, 2, 3];
+    const options = order.map(i => raw.options[i]);
+    const answerIdx = order.indexOf(raw.answerIndex);
+    return { ...raw, type: 'whoami', options, answerIdx, shuffledAnswerIndex: answerIdx };
+  }
+  let raw = null;
+  if (qRef.id) raw = QUESTION_BANK.find(q => q.id === qRef.id);
+  if (!raw && typeof qRef.index === 'number') raw = QUESTION_BANK[qRef.index];
+  if (!raw) raw = QUESTION_BANK[0];
+  const order = qRef.optionOrder || [0, 1, 2, 3];
+  const options = order.map(i => raw.options[i]);
+  const answerIdx = order.indexOf(raw.answerIndex);
+  return { ...raw, type: 'classic', options, answerIdx, shuffledAnswerIndex: answerIdx };
+}
+
+function renderMatchFromDB(data) {
+  handlePresenceChange(data);
+
+  if (data.status === 'abandoned') {
+    clearOnlineMatchTimers();
+    showOnlineError('The other player left the match.', true);
+    return;
+  }
+
+  const ms = data.matchState;
+  if (!ms) return;
+
+  const teams = { X: data.hostName || 'Host', O: data.guestName || 'Guest' };
+
+  // Handle forfeit win when opponent disconnects for 30s
+  if (data.status === 'finished' && ms.phase !== 'finished') {
+    ms.phase = 'finished';
+    ms.winner = data.winner || mp.playerSlot;
+    ms.resultText = `${teams[ms.winner]} won by forfeit!`;
+  }
+
+  const inn = getActiveOnlineInnings(ms);
+  const renderKey = `${ms.phase}|${ms.inningsNumber}|${inn?.balls || 0}|${ms.pickedCategory || ''}|${ms.pickedShot || ''}|${inn?.powerplayUsed || false}|${ms.pendingOut || false}|${ms.suddenDeath?.phase || ''}|${data.rematch?.hostWants || false}|${data.rematch?.guestWants || false}`;
+
+  // Update scoreboard header whenever inn exists
+  if (inn) {
+    const batName  = teams[inn.battingSlot];
+    const bowlName = teams[inn.bowlingSlot];
+    const currentOverIdx = Math.floor(inn.balls / QuizMatch.MATCH_CONFIG.ballsPerOver);
+    const isPP = QuizMatch.MATCH_CONFIG.powerplayEnabled && !ms.isSuperOver && inn.powerplayActiveOver === currentOverIdx;
+    const isFH = Boolean(QuizMatch.MATCH_CONFIG.streakFreeHitEnabled && inn.freeHit);
+
+    document.getElementById('mBatName').textContent  = batName;
+    document.getElementById('mBowlName').textContent = bowlName;
+    document.getElementById('mScore').textContent    = `${inn.runs}/${inn.wickets}`;
+    document.getElementById('mOvers').textContent    = `${QuizMatch.formatOvers(inn.balls)} / ${inn.maxOvers}.0 ov`;
+    document.getElementById('mCrr').textContent      = `CRR ${QuizMatch.computeRunRate(inn.runs, inn.balls)}`;
+
+    const ppBadge = document.getElementById('mPowerplayBadge');
+    const fhBadge = document.getElementById('mFreeHitBadge');
+    if (ppBadge) ppBadge.hidden = !isPP;
+    if (fhBadge) fhBadge.hidden = !isFH;
+
+    const streakRow = document.getElementById('mStreakRow');
+    if (streakRow) {
+      streakRow.hidden = !QuizMatch.MATCH_CONFIG.streakFreeHitEnabled;
+      const bats = streakRow.querySelector('#mStreakBats');
+      if (bats) {
+        bats.innerHTML = Array.from({ length: QuizMatch.MATCH_CONFIG.streakLength }, (_, idx) => {
+          const lit = isFH || idx < (inn.streak || 0);
+          return `<span class="streak-bat ${lit ? 'is-lit' : ''}" aria-hidden="true">🏏</span>`;
+        }).join('');
+      }
+    }
+
+    const chaseEl = document.getElementById('mChaseInfo');
+    if ((ms.inningsNumber === 2 || ms.inningsNumber === 4) && ms.target != null) {
+      const maxBalls = inn.maxOvers * QuizMatch.MATCH_CONFIG.ballsPerOver;
+      const ballsLeft = Math.max(0, maxBalls - inn.balls);
+      const runsNeeded = Math.max(0, ms.target - inn.runs);
+      const rrr = ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : '0.00';
+      chaseEl.textContent = `Target ${ms.target} · Need ${runsNeeded} off ${ballsLeft} balls · RRR ${rrr}`;
+      chaseEl.hidden = false;
+    } else {
+      chaseEl.hidden = true;
+    }
+
+    const tags = [ms.isSuperOver ? 'SUPER OVER' : '', isPP ? 'POWERPLAY (2x)' : '', isFH ? 'FREE HIT' : ''].filter(Boolean).join(' · ');
+    document.getElementById('mRoleBanner').textContent = `${tags ? tags + ' · ' : ''}Bowling: ${bowlName} · Batting: ${batName}`;
+
+    const overEl = document.getElementById('mThisOver');
+    overEl.innerHTML = '';
+    const thisOverArr = Array.isArray(inn.thisOver) ? inn.thisOver : Object.values(inn.thisOver || {});
+    for (let i = 0; i < QuizMatch.MATCH_CONFIG.ballsPerOver; i++) {
+      const item = thisOverArr[i];
+      const sym = item?.sym;
+      const dot = document.createElement('span');
+      dot.className = 'over-ball' + (sym ? ` ball-${sym}` : '') + (item?.pp ? ' is-pp' : '') + (item?.fh ? ' is-fh' : '');
+      dot.textContent = sym === 'dot' ? '•' : (sym || '');
+      overEl.appendChild(dot);
+    }
+  }
+
+  // Screen routing
+  if (ms.phase === 'innings-break' || ms.phase === 'superover-break') {
+    clearOnlineMatchTimers();
+    clearOnlineModal();
+    renderOnlineMatchBreak(data, ms, teams);
+    return;
+  }
+
+  if (ms.phase === 'finished') {
+    clearOnlineMatchTimers();
+    clearOnlineModal();
+    renderOnlineMatchSummary(data, ms, teams);
+    return;
+  }
+
+  if (!document.getElementById('matchScreen').classList.contains('active')) {
+    CF.showScreen('matchScreen');
+  }
+
+  if (renderKey === mpMatchRenderedKey && ms.phase !== 'question') return;
+  mpMatchRenderedKey = renderKey;
+  clearOnlineMatchTimers();
+
+  const stepBox = document.getElementById('mStepBox');
+  stepBox.innerHTML = '';
+
+  if (ms.phase === 'toss-choice') {
+    renderOnlineTossChoice(ms, teams, stepBox);
+  } else if (ms.phase === 'bowler-pick') {
+    renderOnlineBowlerPick(data, ms, inn, teams, stepBox);
+  } else if (ms.phase === 'batter-pick') {
+    renderOnlineBatterPick(data, ms, inn, teams, stepBox);
+  } else if (ms.phase === 'question') {
+    renderOnlineMatchQuestion(data, ms, inn, teams, stepBox);
+  } else if (ms.phase === 'result') {
+    renderOnlineMatchResult(data, ms, inn, teams, stepBox);
+  } else if (ms.phase === 'sudden-death') {
+    renderOnlineMatchSuddenDeath(data, ms, teams, stepBox);
+  }
+}
+
+function renderOnlineTossChoice(ms, teams, container) {
+  const twName = teams[ms.tossWinner];
+  if (ms.tossWinner === mp.playerSlot) {
+    container.innerHTML = `
+      <p class="m-prompt">${twName} won the toss! Choose first:</p>
+      <div class="toss-choices">
+        <button type="button" class="btn-primary" id="mpTossBatBtn">Bat First</button>
+        <button type="button" class="btn-secondary" id="mpTossBowlBtn">Bowl First</button>
+      </div>`;
+    const choose = async (dec) => {
+      const bat = dec === 'bat' ? ms.tossWinner : (ms.tossWinner === 'X' ? 'O' : 'X');
+      const bowl = bat === 'X' ? 'O' : 'X';
+      await update(mp.roomRef, {
+        'matchState/innings1Bat': bat,
+        'matchState/innings1Bowl': bowl,
+        'matchState/battingSlot': bat,
+        'matchState/bowlingSlot': bowl,
+        'matchState/innings1': createOnlineInnings(bat, bowl, ms.overs, QuizMatch.MATCH_CONFIG.wicketsPerSide),
+        'matchState/phase': 'bowler-pick',
+        'matchState/phaseStartTime': serverNow()
+      });
+    };
+    container.querySelector('#mpTossBatBtn').onclick = () => choose('bat');
+    container.querySelector('#mpTossBowlBtn').onclick = () => choose('bowl');
+  } else {
+    container.innerHTML = `<p class="m-prompt">${twName} won the toss! Waiting for their choice…</p>`;
+  }
+}
+
+function renderOnlineBowlerPick(data, ms, inn, teams, container) {
+  const isBowler = ms.bowlingSlot === mp.playerSlot;
+  const elapsed = Math.floor((serverNow() - (ms.phaseStartTime || serverNow())) / 1000);
+  let secs = Math.max(0, 10 - elapsed);
+
+  const cats = typeof getQuestionCategories === 'function' ? getQuestionCategories() : ['IPL', 'World Cups', 'Test records', 'Rules and terminology', 'Legendary players', 'Stadiums and trivia'];
+
+  async function submitCat(cat, googly) {
+    clearOnlineMatchTimers();
+    const useGoogly = Boolean(googly && (inn.googlyLeft || 0) > 0);
+    const innKey = ms.inningsNumber === 1 ? 'innings1' : ms.inningsNumber === 2 ? 'innings2' : ms.inningsNumber === 3 ? 'superOver1' : 'superOver2';
+    const updates = {
+      'matchState/pickedCategory': cat,
+      'matchState/isGoogly': useGoogly,
+      'matchState/phase': 'batter-pick',
+      'matchState/phaseStartTime': serverNow()
+    };
+    if (useGoogly) updates[`matchState/${innKey}/googlyLeft`] = Math.max(0, (inn.googlyLeft || 1) - 1);
+    await update(mp.roomRef, updates);
+  }
+
+  if (isBowler) {
+    let googlyOn = false;
+    container.innerHTML = `
+      <p class="m-prompt">Your turn to bowl! Pick a category (<span id="mpPickTimer">${secs}</span>s)</p>
+      <div class="m-cat-grid" id="mpCatGrid"></div>
+      ${(inn.googlyLeft || 0) > 0 && window.ChallengeRegistry?.whoami ? `<button type="button" class="btn-secondary m-googly-btn" id="mpGooglyToggle">Bowl a Googly (${inn.googlyLeft} left)</button>` : ''}
+    `;
+    const gBtn = container.querySelector('#mpGooglyToggle');
+    gBtn?.addEventListener('click', () => { googlyOn = !googlyOn; gBtn.classList.toggle('is-active', googlyOn); });
+    const grid = container.querySelector('#mpCatGrid');
+    cats.forEach(cat => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'm-choice-btn';
+      b.textContent = cat;
+      b.onclick = () => submitCat(cat, googlyOn);
+      grid.appendChild(b);
+    });
+    mpMatchPhaseTimer = setInterval(() => {
+      secs--;
+      const t = document.getElementById('mpPickTimer');
+      if (t) t.textContent = Math.max(0, secs);
+      if (secs <= 0) {
+        clearOnlineMatchTimers();
+        submitCat(cats[Math.floor(Math.random() * cats.length)], false);
+      }
+    }, 1000);
+  } else {
+    container.innerHTML = `<p class="m-prompt">Waiting for ${teams[ms.bowlingSlot]} to pick a category… (<span id="mpPickTimer">${secs}</span>s)</p>`;
+    mpMatchPhaseTimer = setInterval(() => {
+      secs--;
+      const t = document.getElementById('mpPickTimer');
+      if (t) t.textContent = Math.max(0, secs);
+      if (secs <= 0) clearOnlineMatchTimers();
+    }, 1000);
+  }
+}
+
+function renderOnlineBatterPick(data, ms, inn, teams, container) {
+  const isBatter = ms.battingSlot === mp.playerSlot;
+  const elapsed = Math.floor((serverNow() - (ms.phaseStartTime || serverNow())) / 1000);
+  let secs = Math.max(0, 10 - elapsed);
+  const innKey = ms.inningsNumber === 1 ? 'innings1' : ms.inningsNumber === 2 ? 'innings2' : ms.inningsNumber === 3 ? 'superOver1' : 'superOver2';
+  const currentOverIdx = Math.floor((inn.balls || 0) / QuizMatch.MATCH_CONFIG.ballsPerOver);
+  const canPP = QuizMatch.MATCH_CONFIG.powerplayEnabled && !ms.isSuperOver && (inn.powerplayLeft || 0) > 0 && !inn.powerplayUsed && (inn.balls % QuizMatch.MATCH_CONFIG.ballsPerOver === 0);
+  const isPP = QuizMatch.MATCH_CONFIG.powerplayEnabled && !ms.isSuperOver && inn.powerplayActiveOver === currentOverIdx;
+  const isFH = Boolean(QuizMatch.MATCH_CONFIG.streakFreeHitEnabled && inn.freeHit);
+
+  async function submitShot(shotKey) {
+    clearOnlineMatchTimers();
+    const diff = ms.isGoogly ? ms.difficulty : (QuizMatch.MATCH_CONFIG.shots[shotKey]?.difficulty || ms.difficulty);
+    const built = buildCompactQuestionRef(ms.pickedCategory, diff, ms.isGoogly, data.usedQuestionIndices);
+    await update(mp.roomRef, {
+      'matchState/pickedShot': shotKey,
+      'matchState/isDRSRetry': false,
+      'matchState/pendingOut': false,
+      'matchState/phase': 'question',
+      currentQuestion: JSON.stringify(built.ref),
+      questionStartTime: serverNow(),
+      [`usedQuestionIndices/${built.key}`]: true
+    });
+  }
+
+  if (isBatter) {
+    container.innerHTML = `
+      <p class="m-prompt">Choose your shot! (<span id="mpShotTimer">${secs}</span>s)</p>
+      <p class="m-sub">${teams[ms.bowlingSlot]} bowled: <strong>${ms.pickedCategory}</strong>${ms.isGoogly ? ' · <strong>GOOGLY!</strong>' : ''}</p>
+      ${isFH ? `<p class="m-fh-notice">FREE HIT ACTIVE — Safe on miss!</p>` : ''}
+      ${QuizMatch.MATCH_CONFIG.powerplayEnabled && !ms.isSuperOver && (canPP || inn.powerplayUsed) ? `
+        <button type="button" class="btn-secondary m-pp-btn ${inn.powerplayUsed ? 'is-used' : ''}" id="mpCallPPBtn" ${!canPP ? 'disabled' : ''}>
+          ${inn.powerplayUsed ? 'Powerplay: Used' : 'Call Powerplay (2x runs · 2x wicket risk)'}
+        </button>` : ''}
+      <div class="m-shot-grid" id="mpShotGrid"></div>
+    `;
+
+    container.querySelector('#mpCallPPBtn')?.addEventListener('click', async () => {
+      await update(mp.roomRef, {
+        [`matchState/${innKey}/powerplayLeft`]: 0,
+        [`matchState/${innKey}/powerplayUsed`]: true,
+        [`matchState/${innKey}/powerplayActiveOver`]: currentOverIdx
+      });
+    });
+
+    const mult = isPP ? QuizMatch.MATCH_CONFIG.powerplayMultiplier : 1;
+    const grid = container.querySelector('#mpShotGrid');
+    ['defend', 'drive', 'slog'].forEach(key => {
+      const cfg = QuizMatch.MATCH_CONFIG.shots[key];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `m-shot-btn shot-${key}`;
+      b.innerHTML = `<span class="shot-title">${cfg.label}</span><span class="shot-meta">+${cfg.runs * mult} · ${isFH ? 'Safe (Free Hit)' : (isPP && cfg.outOnWrong ? '2 Wkts on miss' : cfg.risk)}</span>`;
+      b.onclick = () => submitShot(key);
+      grid.appendChild(b);
+    });
+
+    mpMatchPhaseTimer = setInterval(() => {
+      secs--;
+      const t = document.getElementById('mpShotTimer');
+      if (t) t.textContent = Math.max(0, secs);
+      if (secs <= 0) {
+        clearOnlineMatchTimers();
+        submitShot('defend'); // No Powerplay on timeout
+      }
+    }, 1000);
+  } else {
+    container.innerHTML = `<p class="m-prompt">${teams[ms.bowlingSlot]} bowled <strong>${ms.pickedCategory}</strong>. Waiting for ${teams[ms.battingSlot]} to pick a shot… (<span id="mpShotTimer">${secs}</span>s)</p>`;
+    mpMatchPhaseTimer = setInterval(() => {
+      secs--;
+      const t = document.getElementById('mpShotTimer');
+      if (t) t.textContent = Math.max(0, secs);
+      if (secs <= 0) clearOnlineMatchTimers();
+    }, 1000);
+  }
+}
+
+function renderOnlineMatchQuestion(data, ms, inn, teams, container) {
+  const qRef = JSON.parse(data.currentQuestion || '{}');
+  const duration = qRef.type === 'whoami' ? 20 : QuizMatch.MATCH_CONFIG.questionSeconds;
+  const elapsed = Math.floor((serverNow() - (data.questionStartTime || serverNow())) / 1000);
+  let secs = Math.max(0, duration - elapsed);
+
+  if (ms.battingSlot === mp.playerSlot) {
+    const resolved = resolveOnlineMatchQuestion(qRef);
+    const shotCfg = QuizMatch.MATCH_CONFIG.shots[ms.pickedShot] || QuizMatch.MATCH_CONFIG.shots.defend;
+    container.innerHTML = `<p class="m-prompt">Ball in play — answer to score!</p>`;
+
+    async function handleOutcome(res) {
+      document.getElementById('questionModal').hidden = true;
+      await applyOnlineMatchAnswer(data, !!res?.success, res?.detail?.clueNumber || 5);
+    }
+
+    if (secs <= 0) {
+      handleOutcome({ success: false });
+      return;
+    }
+
+    CF.openModalFromData(resolved, secs, {
+      contextLabel: `${teams[ms.bowlingSlot]} bowled ${ms.pickedCategory} · ${shotCfg.label}`,
+      onResult: handleOutcome,
+      onTimeout: () => handleOutcome({ success: false })
+    });
+  } else {
+    container.innerHTML = `
+      <div class="oab-inner">
+        <p class="oab-text"><strong>${teams[ms.battingSlot]}</strong> is answering (${ms.pickedCategory} · ${ms.pickedShot})…</p>
+        <div class="oab-timer" id="mpSpecTimer">${secs}s</div>
+      </div>`;
+    mpMatchPhaseTimer = setInterval(() => {
+      secs = Math.max(0, secs - 1);
+      const t = document.getElementById('mpSpecTimer');
+      if (t) t.textContent = `${secs}s`;
+      if (secs <= 0) clearOnlineMatchTimers();
+    }, 1000);
+  }
+}
+
+async function applyOnlineMatchAnswer(data, success, clueNumber = 5) {
+  const ms = JSON.parse(JSON.stringify(data.matchState));
+  const innKey = ms.inningsNumber === 1 ? 'innings1' : ms.inningsNumber === 2 ? 'innings2' : ms.inningsNumber === 3 ? 'superOver1' : 'superOver2';
+  const inn = ms[innKey];
+  const shotCfg = QuizMatch.MATCH_CONFIG.shots[ms.pickedShot] || QuizMatch.MATCH_CONFIG.shots.defend;
+  const currentOverIdx = Math.floor(inn.balls / QuizMatch.MATCH_CONFIG.ballsPerOver);
+  const wasPP = QuizMatch.MATCH_CONFIG.powerplayEnabled && !ms.isSuperOver && inn.powerplayActiveOver === currentOverIdx;
+  const wasFH = Boolean(QuizMatch.MATCH_CONFIG.streakFreeHitEnabled && inn.freeHit);
+
+  if (success) {
+    let baseRuns = shotCfg.runs;
+    if (ms.isGoogly) baseRuns = Math.max(baseRuns, QuizMatch.MATCH_CONFIG.googly.clueBonusRuns[clueNumber] ?? 1);
+    const runs = wasPP ? baseRuns * QuizMatch.MATCH_CONFIG.powerplayMultiplier : baseRuns;
+    inn.balls += 1;
+    inn.runs += runs;
+    if (wasPP) inn.powerplayRuns = (inn.powerplayRuns || 0) + runs;
+    if (runs >= 4 && runs < 6) inn.fours += 1;
+    if (runs >= 6) { if (runs === 8) inn.fours += 1; else inn.sixes += 1; }
+    inn.qAsked += 1; inn.qCorrect += 1;
+
+    if (wasFH) { inn.freeHit = false; inn.streak = 0; }
+    else if (QuizMatch.MATCH_CONFIG.streakFreeHitEnabled) {
+      inn.streak = (inn.streak || 0) + 1;
+      if (inn.streak >= QuizMatch.MATCH_CONFIG.streakLength) inn.freeHit = true;
+    }
+
+    const sym = baseRuns >= 6 ? '6' : baseRuns >= 4 ? '4' : '1';
+    const arr = Array.isArray(inn.thisOver) ? inn.thisOver : Object.values(inn.thisOver || {});
+    const nextOver = arr.length >= 6 ? [{ sym, pp: wasPP, fh: wasFH }] : [...arr, { sym, pp: wasPP, fh: wasFH }];
+    inn.thisOver = nextOver;
+    ms.pendingOut = false;
+    ms.lastBallOutcome = { outcomeKey: sym, runsScored: runs, isOut: false, symbol: sym };
+    finalizeOnlineBall(ms, inn);
+  } else {
+    inn.streak = 0;
+    if (wasFH) {
+      inn.freeHit = false;
+      inn.balls += 1; inn.qAsked += 1;
+      const arr = Array.isArray(inn.thisOver) ? inn.thisOver : Object.values(inn.thisOver || {});
+      inn.thisOver = arr.length >= 6 ? [{ sym: 'dot', pp: wasPP, fh: true }] : [...arr, { sym: 'dot', pp: wasPP, fh: true }];
+      ms.pendingOut = false;
+      ms.lastBallOutcome = { outcomeKey: 'freeHitUsed', runsScored: 0, isOut: false, symbol: 'dot' };
+      finalizeOnlineBall(ms, inn);
+    } else if (shotCfg.outOnWrong) {
+      const rem = Math.max(0, inn.maxWickets - inn.wickets);
+      const cost = wasPP ? Math.min(QuizMatch.MATCH_CONFIG.powerplayWicketCost, rem) : Math.min(1, rem);
+      if (!ms.isDRSRetry && (inn.drsLeft || 0) > 0) {
+        ms.pendingOut = true;
+        ms.pendingWicketCost = cost;
+        ms.phase = 'result';
+        ms.lastBallOutcome = { outcomeKey: 'pending-out', runsScored: 0, wicketsLost: cost, isOut: true, canReview: true };
+      } else {
+        inn.balls += 1; inn.wickets += cost; inn.qAsked += 1;
+        const arr = Array.isArray(inn.thisOver) ? inn.thisOver : Object.values(inn.thisOver || {});
+        inn.thisOver = arr.length >= 6 ? [{ sym: 'W', pp: wasPP, fh: false }] : [...arr, { sym: 'W', pp: wasPP, fh: false }];
+        ms.pendingOut = false;
+        ms.lastBallOutcome = { outcomeKey: 'wicket', runsScored: 0, wicketsLost: cost, isOut: true, symbol: 'W' };
+        finalizeOnlineBall(ms, inn);
+      }
+    } else {
+      inn.balls += 1; inn.qAsked += 1;
+      const arr = Array.isArray(inn.thisOver) ? inn.thisOver : Object.values(inn.thisOver || {});
+      inn.thisOver = arr.length >= 6 ? [{ sym: 'dot', pp: wasPP, fh: false }] : [...arr, { sym: 'dot', pp: wasPP, fh: false }];
+      ms.pendingOut = false;
+      ms.lastBallOutcome = { outcomeKey: 'dot', runsScored: 0, isOut: false, symbol: 'dot' };
+      finalizeOnlineBall(ms, inn);
+    }
+  }
+
+  const updates = { matchState: ms, currentQuestion: null, questionStartTime: null };
+  if (ms.phase === 'finished') {
+    updates.status = 'finished';
+    updates.winner = ms.winner;
+  }
+  await update(mp.roomRef, updates);
+}
+
+function finalizeOnlineBall(ms, inn) {
+  const maxBalls = inn.maxOvers * QuizMatch.MATCH_CONFIG.ballsPerOver;
+  const chased = (ms.inningsNumber === 2 || ms.inningsNumber === 4) && ms.target != null && inn.runs >= ms.target;
+  const over = inn.wickets >= inn.maxWickets || inn.balls >= maxBalls || chased;
+  if (!over) {
+    ms.phase = 'result';
+    return;
+  }
+  if (ms.inningsNumber === 1) {
+    ms.target = ms.innings1.runs + 1;
+    ms.phase = 'innings-break';
+  } else if (ms.inningsNumber === 2) {
+    const r1 = ms.innings1.runs, r2 = ms.innings2.runs;
+    if (r2 > r1) { ms.winner = ms.innings2.battingSlot; ms.phase = 'finished'; }
+    else if (r1 > r2) { ms.winner = ms.innings1.battingSlot; ms.phase = 'finished'; }
+    else { ms.isSuperOver = true; ms.phase = 'superover-break'; }
+  } else if (ms.inningsNumber === 3) {
+    ms.target = ms.superOver1.runs + 1;
+    ms.phase = 'innings-break';
+  } else if (ms.inningsNumber === 4) {
+    const r1 = ms.superOver1.runs, r2 = ms.superOver2.runs;
+    if (r2 > r1) { ms.winner = ms.superOver2.battingSlot; ms.phase = 'finished'; }
+    else if (r1 > r2) { ms.winner = ms.superOver1.battingSlot; ms.phase = 'finished'; }
+    else { ms.suddenDeath = { active: true, phase: ms.superOver1.battingSlot, xCorrect: null }; ms.phase = 'sudden-death'; }
+  }
+}
+
+function renderOnlineMatchResult(data, ms, inn, teams, container) {
+  const out = ms.lastBallOutcome || {};
+  const isBatter = ms.battingSlot === mp.playerSlot;
+  const innKey = ms.inningsNumber === 1 ? 'innings1' : ms.inningsNumber === 2 ? 'innings2' : ms.inningsNumber === 3 ? 'superOver1' : 'superOver2';
+
+  if (ms.pendingOut && out.canReview) {
+    if (isBatter) {
+      container.innerHTML = `
+        <div class="m-result-box is-out">
+          <p class="m-prompt">OUT! Use your DRS Review?</p>
+          <div class="m-drs-actions">
+            <button type="button" class="btn-primary" id="mpUseDrsBtn">Use DRS Review</button>
+            <button type="button" class="btn-secondary" id="mpWalkBtn">Walk (Accept Out)</button>
+          </div>
+        </div>`;
+      container.querySelector('#mpUseDrsBtn').onclick = async () => {
+        const diff = ms.isGoogly ? ms.difficulty : (QuizMatch.MATCH_CONFIG.shots[ms.pickedShot]?.difficulty || ms.difficulty);
+        const built = buildCompactQuestionRef(ms.pickedCategory, diff, ms.isGoogly, data.usedQuestionIndices);
+        await update(mp.roomRef, {
+          [`matchState/${innKey}/drsLeft`]: Math.max(0, (inn.drsLeft || 1) - 1),
+          'matchState/isDRSRetry': true,
+          'matchState/pendingOut': false,
+          'matchState/phase': 'question',
+          currentQuestion: JSON.stringify(built.ref),
+          questionStartTime: serverNow(),
+          [`usedQuestionIndices/${built.key}`]: true
+        });
+      };
+      container.querySelector('#mpWalkBtn').onclick = async () => {
+        const nextMs = JSON.parse(JSON.stringify(ms));
+        const nextInn = nextMs[innKey];
+        const cost = nextMs.pendingWicketCost || 1;
+        nextInn.balls += 1; nextInn.wickets += cost; nextInn.qAsked += 1;
+        const arr = Array.isArray(nextInn.thisOver) ? nextInn.thisOver : Object.values(nextInn.thisOver || {});
+        nextInn.thisOver = arr.length >= 6 ? [{ sym: 'W', pp: false, fh: false }] : [...arr, { sym: 'W', pp: false, fh: false }];
+        nextMs.pendingOut = false;
+        nextMs.lastBallOutcome = { outcomeKey: 'wicket', runsScored: 0, wicketsLost: cost, isOut: true, symbol: 'W' };
+        finalizeOnlineBall(nextMs, nextInn);
+        const up = { matchState: nextMs };
+        if (nextMs.phase === 'finished') { up.status = 'finished'; up.winner = nextMs.winner; }
+        await update(mp.roomRef, up);
+      };
+    } else {
+      container.innerHTML = `<p class="m-prompt">${teams[ms.battingSlot]} is considering a DRS Review…</p>`;
+    }
+    return;
+  }
+
+  document.getElementById('mCommentary').textContent = `${out.isOut ? 'Wicket!' : out.runsScored > 0 ? `+${out.runsScored} runs!` : 'Dot ball!'} (${inn.runs}/${inn.wickets} after ${QuizMatch.formatOvers(inn.balls)} ov)`;
+  const label = out.isOut ? 'WICKET!' : out.runsScored > 0 ? `+${out.runsScored} RUNS!` : 'DOT BALL';
+
+  if (isBatter) {
+    container.innerHTML = `<div class="m-result-box"><p class="m-result-big">${label}</p><button type="button" class="btn-primary" id="mpNextBallBtn">Next Ball</button></div>`;
+    container.querySelector('#mpNextBallBtn').onclick = async () => {
+      await update(mp.roomRef, {
+        'matchState/phase': 'bowler-pick',
+        'matchState/pickedCategory': null,
+        'matchState/pickedShot': null,
+        'matchState/isGoogly': false,
+        'matchState/isDRSRetry': false,
+        'matchState/phaseStartTime': serverNow()
+      });
+    };
+  } else {
+    container.innerHTML = `<div class="m-result-box"><p class="m-result-big">${label}</p><p class="m-sub">Waiting for next ball…</p></div>`;
+  }
+}
+
+function renderOnlineMatchBreak(data, ms, teams) {
+  CF.showScreen('matchBreakScreen');
+  const isSO = ms.phase === 'superover-break';
+  const inn = getActiveOnlineInnings(ms);
+  document.getElementById('mBreakTitle').textContent = isSO ? 'Match Tied — Super Over!' : 'Innings Break';
+  document.getElementById('mBreakSummary').textContent = isSO
+    ? `Both sides finished on ${ms.innings1.runs}. 1 over, 1 wicket each!`
+    : `${teams[inn.battingSlot]} scored ${inn.runs}/${inn.wickets} in ${QuizMatch.formatOvers(inn.balls)} overs.`;
+  document.getElementById('mBreakTarget').textContent = isSO
+    ? `${teams[ms.innings1Bat]} bats first!`
+    : `${teams[inn.bowlingSlot]} needs ${ms.target} runs to win.`;
+
+  const btn = document.getElementById('matchBreakContinueBtn');
+  btn.onclick = async () => {
+    const next = JSON.parse(JSON.stringify(ms));
+    if (ms.inningsNumber === 1) {
+      next.inningsNumber = 2;
+      next.battingSlot = ms.innings1Bowl;
+      next.bowlingSlot = ms.innings1Bat;
+      next.innings2 = createOnlineInnings(next.battingSlot, next.bowlingSlot, ms.overs, QuizMatch.MATCH_CONFIG.wicketsPerSide);
+    } else if (ms.phase === 'superover-break') {
+      next.inningsNumber = 3;
+      next.isSuperOver = true;
+      next.target = null;
+      next.battingSlot = ms.innings1Bat;
+      next.bowlingSlot = ms.innings1Bowl;
+      next.superOver1 = createOnlineInnings(next.battingSlot, next.bowlingSlot, 1, 1);
+    } else if (ms.inningsNumber === 3) {
+      next.inningsNumber = 4;
+      next.battingSlot = ms.innings1Bowl;
+      next.bowlingSlot = ms.innings1Bat;
+      next.superOver2 = createOnlineInnings(next.battingSlot, next.bowlingSlot, 1, 1);
+    }
+    next.phase = 'bowler-pick';
+    next.pickedCategory = null;
+    next.pickedShot = null;
+    next.phaseStartTime = serverNow();
+    await update(mp.roomRef, { matchState: next });
+  };
+}
+
+function renderOnlineMatchSuddenDeath(data, ms, teams, container) {
+  const sd = ms.suddenDeath;
+  const activeSlot = sd.phase;
+  if (!data.currentQuestion && activeSlot === mp.playerSlot) {
+    const built = buildCompactQuestionRef(null, ms.difficulty, false, data.usedQuestionIndices);
+    update(mp.roomRef, { currentQuestion: JSON.stringify(built.ref), questionStartTime: serverNow(), [`usedQuestionIndices/${built.key}`]: true });
+    return;
+  }
+  if (!data.currentQuestion) {
+    container.innerHTML = `<p class="m-prompt">Sudden Death — ${teams[activeSlot]}'s turn…</p>`;
+    return;
+  }
+  const qRef = JSON.parse(data.currentQuestion);
+  const elapsed = Math.floor((serverNow() - (data.questionStartTime || serverNow())) / 1000);
+  const secs = Math.max(0, 15 - elapsed);
+
+  if (activeSlot === mp.playerSlot) {
+    const resolved = resolveOnlineMatchQuestion(qRef);
+    const submitSD = async (ok) => {
+      document.getElementById('questionModal').hidden = true;
+      const next = JSON.parse(JSON.stringify(ms));
+      const first = ms.superOver1?.battingSlot || 'X';
+      const second = ms.superOver2?.battingSlot || 'O';
+      if (sd.phase === first) {
+        next.suddenDeath.xCorrect = ok;
+        next.suddenDeath.phase = second;
+        await update(mp.roomRef, { matchState: next, currentQuestion: null, questionStartTime: null });
+      } else {
+        if (sd.xCorrect && !ok) { next.winner = first; next.phase = 'finished'; }
+        else if (!sd.xCorrect && ok) { next.winner = second; next.phase = 'finished'; }
+        else { next.suddenDeath.phase = first; next.suddenDeath.xCorrect = null; }
+        const up = { matchState: next, currentQuestion: null, questionStartTime: null };
+        if (next.phase === 'finished') { up.status = 'finished'; up.winner = next.winner; }
+        await update(mp.roomRef, up);
+      }
+    };
+    CF.openModalFromData(resolved, secs, {
+      contextLabel: `Sudden Death — ${teams[activeSlot]}`,
+      onResult: (r) => submitSD(!!r?.success),
+      onTimeout: () => submitSD(false)
+    });
+  } else {
+    container.innerHTML = `<p class="m-prompt">Sudden Death — ${teams[activeSlot]} is answering… (${secs}s)</p>`;
+  }
+}
+
+function renderOnlineMatchSummary(data, ms, teams) {
+  CF.showScreen('matchSummaryScreen');
+  const w = ms.winner || data.winner;
+  const r1 = ms.innings1?.runs || 0;
+  const r2 = ms.innings2?.runs || 0;
+  let resultText = ms.resultText || '';
+  if (!resultText && w) {
+    if (w === ms.innings2?.battingSlot && r2 > r1) {
+      const rem = Math.max(0, (ms.innings2.maxWickets || 3) - (ms.innings2.wickets || 0));
+      resultText = `${teams[w]} won by ${rem} wicket${rem === 1 ? '' : 's'}`;
+    } else if (w === ms.innings1?.battingSlot && r1 > r2) {
+      resultText = `${teams[w]} won by ${r1 - r2} run${r1 - r2 === 1 ? '' : 's'}`;
+    } else {
+      resultText = `${teams[w]} won!`;
+    }
+  }
+  document.getElementById('mSummaryResult').textContent = resultText || 'Match Complete';
+
+  const fmtAcc = i => i && i.qAsked ? `${Math.round((i.qCorrect / i.qAsked) * 100)}%` : '—';
+  document.getElementById('mSummaryCards').innerHTML = [ms.innings1, ms.innings2].filter(Boolean).map(inn => `
+    <div class="m-sum-card">
+      <h4>${teams[inn.battingSlot]}</h4>
+      <p class="m-sum-score">${inn.runs}/${inn.wickets} <span>(${QuizMatch.formatOvers(inn.balls)} ov)</span></p>
+      <p class="m-sum-meta">4s: ${inn.fours} · 6s: ${inn.sixes} · Acc: ${fmtAcc(inn)}</p>
+      <p class="m-sum-meta">${inn.powerplayUsed ? `Powerplay: ${inn.powerplayRuns || 0} runs` : 'Powerplay: Unused'}</p>
+    </div>
+  `).join('');
+
+  const btn = document.getElementById('matchRematchBtn');
+  const mine   = mp.role === 'host' ? data.rematch?.hostWants  : data.rematch?.guestWants;
+  const theirs = mp.role === 'host' ? data.rematch?.guestWants : data.rematch?.hostWants;
+  btn.disabled = !!mine;
+  btn.textContent = mine ? 'Waiting for opponent…' : theirs ? 'Accept Rematch' : 'Rematch';
+  btn.onclick = requestRematch;
+
+  document.getElementById('matchHomeBtn').onclick = () => leaveRoom();
+
+  if (data.rematch?.hostWants && data.rematch?.guestWants && mp.role === 'host') {
+    const nextFirst = ms.innings1Bat === 'X' ? 'O' : 'X';
+    const nextMs = createInitialOnlineMatchState(ms.overs, ms.difficulty, nextFirst);
+    update(mp.roomRef, {
+      status: 'playing',
+      winner: null,
+      currentQuestion: null,
+      questionStartTime: null,
+      matchState: nextMs,
+      'rematch/hostWants': false,
+      'rematch/guestWants': false,
+      'rematch/round': (data.rematch?.round || 1) + 1,
+      usedQuestionIndices: {}
+    });
+  }
 }

@@ -30,6 +30,11 @@
         "guestName": { ".validate": "newData.val() === null || (newData.isString() && newData.val().length <= 20)" },
         "createdAt": { ".validate": "newData.isNumber()" },
         "difficulty":{ ".validate": "newData.isString()" },
+        "game":      { ".validate": "newData.isString() && (newData.val() === 'cricfour' || newData.val() === 'match')" },
+        "matchSettings": {
+          "overs":      { ".validate": "newData.isNumber() && (newData.val() === 2 || newData.val() === 5)" },
+          "difficulty": { ".validate": "newData.isString()" }
+        },
         "questionTopic":{ ".validate": "newData.isString()" },
         "challengeMode":{ ".validate": "newData.isString()" },
         "powerups":  { ".validate": "newData.isBoolean()" },
@@ -140,6 +145,23 @@
         /* Used question indices for no-repeat rule */
         "usedQuestionIndices": {
           "$idx": { ".validate": "newData.isBoolean()" }
+        },
+
+        /* Quiz Match synchronized state with phase-ownership enforcement */
+        "matchState": {
+          ".write": "auth != null && (auth.uid === data.parent().child('hostUid').val() || auth.uid === data.parent().child('guestUid').val()) && (!data.exists() || data.parent().child('status').val() === 'waiting' || data.parent().child('status').val() === 'finished' || data.child('phase').val() === 'innings-break' || data.child('phase').val() === 'superover-break' || (data.child('phase').val() === 'toss-choice' && auth.uid === (data.child('tossWinner').val() === 'X' ? data.parent().child('hostUid').val() : data.parent().child('guestUid').val())) || (data.child('phase').val() === 'bowler-pick' && auth.uid === (data.child('bowlingSlot').val() === 'X' ? data.parent().child('hostUid').val() : data.parent().child('guestUid').val())) || ((data.child('phase').val() === 'batter-pick' || data.child('phase').val() === 'question' || data.child('phase').val() === 'result') && auth.uid === (data.child('battingSlot').val() === 'X' ? data.parent().child('hostUid').val() : data.parent().child('guestUid').val())) || (data.child('phase').val() === 'sudden-death' && auth.uid === (data.child('suddenDeath/phase').val() === 'X' ? data.parent().child('hostUid').val() : data.parent().child('guestUid').val())))",
+          "phase":         { ".validate": "newData.isString()" },
+          "inningsNumber": { ".validate": "newData.isNumber()" },
+          "battingSlot":   { ".validate": "newData.isString()" },
+          "bowlingSlot":   { ".validate": "newData.isString()" },
+          "tossWinner":    { ".validate": "newData.isString()" },
+          "target":        { ".validate": "newData.isNumber() || newData.val() === null" },
+          "pickedCategory":{ ".validate": "newData.isString() || newData.val() === null" },
+          "pickedShot":    { ".validate": "newData.isString() || newData.val() === null" },
+          "isGoogly":      { ".validate": "newData.isBoolean()" },
+          "streak":        { ".validate": "newData.isNumber()" },
+          "freeHit":       { ".validate": "newData.isBoolean()" },
+          "phaseStartTime":{ ".validate": "newData.isNumber() || newData.val() === null" }
         }
       }
     }
