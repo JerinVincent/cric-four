@@ -13,6 +13,7 @@
 
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="ui-upgrade.css" />
+  <link rel="stylesheet" href="match.css" />
 </head>
 <body>
 
@@ -36,7 +37,19 @@
       <h1 class="game-title">Cric Four</h1>
       <svg class="ico ico-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
     </div>
-    <p class="tagline">Answer the cricket question to release your spirit orb. Connect four to claim the glade.</p>
+    <p class="tagline" id="homeTagline">Short cricket match where trivia decides every ball.</p>
+  </div>
+
+  <!-- Game switcher: Quiz Match (featured) vs Cric Four -->
+  <div class="game-switcher" role="group" aria-label="Choose game">
+    <button type="button" class="game-tab-btn active" data-game="match" aria-pressed="true">
+      <span class="game-tab-title">Quiz Match</span>
+      <span class="game-tab-sub">Overs · Shots · Toss</span>
+    </button>
+    <button type="button" class="game-tab-btn" data-game="cricfour" aria-pressed="false">
+      <span class="game-tab-title">Cric Four</span>
+      <span class="game-tab-sub">Connect 4 · Trivia</span>
+    </button>
   </div>
 
   <div class="settings card">
@@ -49,7 +62,7 @@
         <button class="diff-btn"        data-diff="all"    aria-pressed="false">All</button>
       </div>
     </div>
-    <div class="setting-row" role="group" aria-labelledby="topicLabel">
+    <div class="setting-row cricfour-only" role="group" aria-labelledby="topicLabel" hidden>
       <div class="topic-header">
         <p id="topicLabel" class="option-label">Question Type</p>
         <span id="homeTopicBadge" class="topic-active-badge">All / Mixed</span>
@@ -66,7 +79,7 @@
       </div>
       <p class="option-hint">Pick a round theme — you can switch it before any rematch.</p>
     </div>
-    <div class="setting-row" role="group" aria-labelledby="challengeModeLabel">
+    <div class="setting-row cricfour-only" role="group" aria-labelledby="challengeModeLabel" hidden>
       <p id="challengeModeLabel" class="option-label">Challenges</p>
       <div class="btn-row">
         <button type="button" class="diff-btn active" data-challenge-mode="mixed"   aria-pressed="true">Mixed</button>
@@ -74,7 +87,7 @@
       </div>
       <p class="option-hint">Mixed includes Googly, Head to Head, Rapid Over &amp; Batting Order.</p>
     </div>
-    <div class="setting-row" role="group" aria-labelledby="powerupsLabel">
+    <div class="setting-row cricfour-only" role="group" aria-labelledby="powerupsLabel" hidden>
       <p id="powerupsLabel" class="option-label">Power-ups</p>
       <div class="btn-row">
         <button class="diff-btn active" data-powerups="on"  aria-pressed="true">On</button>
@@ -408,10 +421,91 @@
 ══════════════════════════════════════════════════════════════ -->
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<!-- Scripts (questions, challenges, game logic, multiplayer) -->
+<!-- ══════════════════════════════════════════════════════════════
+     QUIZ MATCH SCREENS
+══════════════════════════════════════════════════════════════ -->
+<section id="matchSetupScreen" class="screen" aria-label="Quiz Match setup">
+  <h2 class="section-title">Quiz Match</h2>
+
+  <div class="card match-setup-card" id="matchSetupPanel">
+    <div>
+      <p class="option-label">Match Length</p>
+      <div class="overs-row" role="group" aria-label="Match overs">
+        <button type="button" class="overs-btn active" data-overs="2" aria-pressed="true">2 Overs</button>
+        <button type="button" class="overs-btn"        data-overs="5" aria-pressed="false">5 Overs</button>
+      </div>
+    </div>
+    <div>
+      <label for="matchTeamAInput">Team A</label>
+      <input id="matchTeamAInput" type="text" maxlength="16" placeholder="Team A" autocomplete="off" />
+    </div>
+    <div>
+      <label for="matchTeamBInput" id="matchTeamBLabel">Team B</label>
+      <input id="matchTeamBInput" type="text" maxlength="16" placeholder="Team B" autocomplete="off" />
+    </div>
+    <p class="option-hint">3 wickets per side · 2 Leaves &amp; 1 DRS Review per innings</p>
+    <button type="button" id="matchStartTossBtn" class="btn-primary">Flip Coin &amp; Start</button>
+  </div>
+
+  <div class="card toss-card" id="matchTossPanel" hidden>
+    <h3 class="toss-title" id="matchTossWinnerText">Team A won the toss!</h3>
+    <div class="toss-choices" id="matchTossChoices">
+      <button type="button" class="btn-primary"   id="matchTossBatBtn">Bat First</button>
+      <button type="button" class="btn-secondary" id="matchTossBowlBtn">Bowl First</button>
+    </div>
+    <p class="option-hint" id="matchTossCpuMsg" hidden></p>
+  </div>
+
+  <button type="button" id="matchBackToHomeBtn" class="btn-ghost">Back</button>
+</section>
+
+<section id="matchScreen" class="screen" aria-label="Quiz Match play">
+  <div class="card m-scoreboard" id="mScoreboardCard">
+    <div class="m-teams-row">
+      <span class="m-bat-team" id="mBatName">Team A</span>
+      <span id="mBowlName">Team B</span>
+    </div>
+    <div class="m-score-main">
+      <span class="m-score-num" id="mScore">0/0</span>
+      <span class="m-overs-num" id="mOvers">0.0 / 2.0 ov</span>
+    </div>
+    <p class="m-crr" id="mCrr">CRR 0.00</p>
+    <p class="m-chase" id="mChaseInfo" hidden></p>
+  </div>
+
+  <div class="m-role-banner" id="mRoleBanner" aria-live="polite">Bowling: Team B · Batting: Team A</div>
+  <div class="m-over-tracker" id="mThisOver" aria-label="This over balls"></div>
+
+  <div class="card m-step-box" id="mStepBox"></div>
+  <div class="card m-commentary" id="mCommentary" aria-live="polite">Match ready — pick a category to bowl!</div>
+</section>
+
+<section id="matchBreakScreen" class="screen" aria-label="Innings break">
+  <div class="card toss-card">
+    <h2 class="toss-title" id="mBreakTitle">Innings Break</h2>
+    <p id="mBreakSummary"></p>
+    <p class="m-chase" id="mBreakTarget"></p>
+    <button type="button" class="btn-primary" id="matchBreakContinueBtn">Start Next Innings</button>
+  </div>
+</section>
+
+<section id="matchSummaryScreen" class="screen" aria-label="Match summary">
+  <div class="result-card card">
+    <h2 class="result-heading" id="mSummaryResult">Match Complete</h2>
+  </div>
+  <div class="m-summary-cards" id="mSummaryCards"></div>
+  <div class="end-actions">
+    <button type="button" id="matchRematchBtn" class="btn-primary">Rematch</button>
+    <button type="button" id="matchShareBtn"   class="btn-secondary">Share Result</button>
+    <button type="button" id="matchHomeBtn"    class="btn-ghost">Main Menu</button>
+  </div>
+</section>
+
+<!-- Scripts (questions, challenges, game logic, match, multiplayer) -->
 <script src="questions.js"></script>
 <script src="challenges.js"></script>
 <script src="script.js"></script>
+<script src="match.js"></script>
 <script type="module" src="multiplayer.js"></script>
 </body>
 </html>

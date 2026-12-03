@@ -1200,6 +1200,177 @@ const QUESTION_BANK = [
     difficulty: "easy",
     category: "Rules and terminology",
     topics: ["t20", "odi", "general"]
+  },
+
+  /* ─────────── Quiz Match Category/Difficulty Top-ups (+21 questions) ─────────── */
+
+  {
+    question: "Which country won the 1979 Men's Cricket World Cup final at Lord's?",
+    options: ["England", "Australia", "West Indies", "Pakistan"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["team", "odi"]
+  },
+  {
+    question: "Who was named Player of the Match in the 1983 Cricket World Cup final?",
+    options: ["Kapil Dev", "Mohinder Amarnath", "Kris Srikkanth", "Madan Lal"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "World Cups",
+    topics: ["player", "odi"]
+  },
+  {
+    question: "Which bowler was the first to reach 300 wickets in Test cricket?",
+    options: ["Fred Trueman", "Richie Benaud", "Lance Gibbs", "Dennis Lillee"],
+    answerIndex: 0,
+    difficulty: "easy",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which English cricketer scored 364 runs in a Test innings against Australia at The Oval in 1938?",
+    options: ["Wally Hammond", "Len Hutton", "Denis Compton", "Jack Hobbs"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Who took 19 wickets in a single Test match at Old Trafford in 1956?",
+    options: ["Jim Laker", "Tony Lock", "Fred Trueman", "Alec Bedser"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which Australian batsman scored 334* against Pakistan in Peshawar in 1998, equalling Don Bradman's highest Test score?",
+    options: ["Steve Waugh", "Mark Taylor", "Ricky Ponting", "Matthew Hayden"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Who was the first South African cricketer to score a triple century in Test cricket (311* vs England in 2012)?",
+    options: ["Jacques Kallis", "Graeme Smith", "Hashim Amla", "AB de Villiers"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "Test records",
+    topics: ["player", "test"]
+  },
+  {
+    question: "In cricket, what is a 'nightwatchman'?",
+    options: ["The third umpire on floodlit matches", "A lower-order batter sent in late in the day to protect specialist batters", "A fielder placed at deep fine leg", "The groundsman who covers the pitch overnight"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "What does 'declaration' mean in Test and first-class cricket?",
+    options: ["An umpire signalling a no-ball", "A captain voluntarily ending their team's innings before all 10 wickets fall", "A batter retiring due to cramp", "Awarding 5 penalty runs to the fielding side"],
+    answerIndex: 1,
+    difficulty: "medium",
+    category: "Rules and terminology",
+    topics: ["test", "general"]
+  },
+  {
+    question: "Under Law 24, how many penalty runs are awarded to the batting side if the ball hits a fielder's helmet lying on the ground?",
+    options: ["2 runs", "4 runs", "5 runs", "6 runs"],
+    answerIndex: 2,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "In the Laws of Cricket, what is the maximum width of a cricket bat?",
+    options: ["3.8 inches (9.65 cm)", "4.25 inches (10.8 cm)", "4.75 inches (12.06 cm)", "5.0 inches (12.7 cm)"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "What is 'timed out' in cricket?",
+    options: ["A team taking too long to bowl 20 overs", "An incoming batter failing to be ready to face a ball within the allowed time after a dismissal", "A rain-shortened innings ending early", "A batter taking more than 30 seconds between balls"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Rules and terminology",
+    topics: ["general"]
+  },
+  {
+    question: "Which Australian fast bowler was nicknamed 'Lillee's partner in crime' and took 309 Test wickets?",
+    options: ["Jeff Thomson", "Rod Marsh", "Max Walker", "Craig McDermott"],
+    answerIndex: 0,
+    difficulty: "medium",
+    category: "Legendary players",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which Indian spinner was known as the 'Turbanator' and took a Test hat-trick against Australia in 2001?",
+    options: ["Anil Kumble", "Harbhajan Singh", "Bishan Singh Bedi", "Erapalli Prasanna"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which English all-rounder starred in 'Botham's Ashes' in 1981 with 149* at Headingley?",
+    options: ["Ian Botham", "Bob Willis", "David Gower", "Graham Gooch"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player", "test"]
+  },
+  {
+    question: "Which New Zealand all-rounder was the first bowler to reach 400 Test wickets (in 1990)?",
+    options: ["Richard Hadlee", "Chris Cairns", "Daniel Vettori", "Martin Crowe"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "Legendary players",
+    topics: ["player", "test"]
+  },
+  {
+    question: "In which city is the Gaddafi Stadium located?",
+    options: ["Karachi", "Lahore", "Rawalpindi", "Multan"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "Which famous Test cricket ground in London is located in Kennington and hosts the traditional final Test of the English summer?",
+    options: ["Lord's", "The Oval", "Trent Bridge", "Edgbaston"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general", "test"]
+  },
+  {
+    question: "Which South African cricket ground is nicknamed 'The Bullring'?",
+    options: ["Newlands, Cape Town", "Wanderers Stadium, Johannesburg", "SuperSport Park, Centurion", "Kingsmead, Durban"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general"]
+  },
+  {
+    question: "Which stadium in Delhi was renamed Arun Jaitley Stadium in 2019?",
+    options: ["Feroz Shah Kotla", "Brabourne Stadium", "Green Park", "Barabati Stadium"],
+    answerIndex: 0,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general", "ipl"]
+  },
+  {
+    question: "Which cricket ground in New Zealand is famous for its rugby-shaped dimensions and short straight boundaries in Auckland?",
+    options: ["Basin Reserve", "Eden Park", "Hagley Oval", "Seddon Park"],
+    answerIndex: 1,
+    difficulty: "hard",
+    category: "Stadiums and trivia",
+    topics: ["general"]
   }
 ];
 
@@ -2228,4 +2399,35 @@ function prepareChallengePayload(raw) {
     };
   }
   return raw;
+}
+
+/**
+ * Returns all distinct categories present in QUESTION_BANK.
+ */
+function getQuestionCategories() {
+  return [...new Set(QUESTION_BANK.map(q => q.category))];
+}
+
+/**
+ * Picks a non-repeating classic MCQ for Quiz Match given category & difficulty.
+ * Keys use `match_${QUESTION_BANK.indexOf(q)}`.
+ */
+function pickMatchQuestion(category, difficulty = 'easy', usedMap = {}) {
+  let pool = QUESTION_BANK.filter(q =>
+    (!category || q.category === category) &&
+    (difficulty === 'all' || difficulty === 'mixed' || q.difficulty === difficulty)
+  );
+  if (pool.length === 0) {
+    pool = QUESTION_BANK.filter(q => !category || q.category === category);
+  }
+  if (pool.length === 0) pool = [...QUESTION_BANK];
+
+  let candidates = pool.map(q => ({ q, key: `match_${QUESTION_BANK.indexOf(q)}` }))
+    .filter(({ key }) => !usedMap[key]);
+  if (candidates.length === 0) {
+    candidates = pool.map(q => ({ q, key: `match_${QUESTION_BANK.indexOf(q)}` }));
+  }
+
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  return { raw: { ...chosen.q, type: 'classic' }, key: chosen.key };
 }

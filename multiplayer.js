@@ -1319,6 +1319,10 @@ const $ = id => document.getElementById(id);
 const nameInput = () => ($('onlineName').value.trim()).slice(0, 16);
 
 $('playOnlineBtn').addEventListener('click', async () => {
+  if (CF.state.selectedGame === 'match') {
+    showToastFromMP('Online Quiz Match arrives in Phase 2 — test Local or Vs Computer now, or switch to Cric Four for Online!', 4000);
+    return;
+  }
   CF.showScreen('onlineSetupScreen');
   showTab('create');
   if (!mp.uid) await initOnlineMode();

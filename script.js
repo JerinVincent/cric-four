@@ -48,6 +48,7 @@ const LS_KEY = 'cricFour_scores_v1';
  * We render row 5 first so the board looks correct top-to-bottom in the DOM.
  */
 const state = {
+  selectedGame: 'match',        // 'match' | 'cricfour'
   mode: 'two-player',           // 'two-player' | 'vs-computer' | 'online'
   playerSlot: null,             // 'X' | 'O' when mode is online
   difficulty: 'easy',
@@ -183,9 +184,37 @@ document.querySelectorAll('.diff-btn[data-powerups]').forEach(btn => {
   });
 });
 
+/** Game switcher (Quiz Match vs Cric Four) */
+function syncGameSwitcher() {
+  const isFour = state.selectedGame === 'cricfour';
+  document.querySelectorAll('.game-tab-btn[data-game]').forEach(btn => {
+    const active = btn.dataset.game === state.selectedGame;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('.cricfour-only').forEach(el => { el.hidden = !isFour; });
+  const tag = document.getElementById('homeTagline');
+  if (tag) {
+    tag.textContent = isFour
+      ? 'Answer the cricket question to release your spirit orb. Connect four to claim the glade.'
+      : 'Short cricket match where trivia decides every ball.';
+  }
+}
+
+document.querySelectorAll('.game-tab-btn[data-game]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.selectedGame = btn.dataset.game;
+    syncGameSwitcher();
+  });
+});
+
 /** Two-player mode */
 document.getElementById('twoPlayerBtn').addEventListener('click', () => {
   state.mode = 'two-player';
+  if (state.selectedGame === 'match' && window.QuizMatch?.UI) {
+    window.QuizMatch.UI.openSetup('two-player');
+    return;
+  }
   document.getElementById('nameOLabel').textContent = 'Player 2 (Violet)';
   document.getElementById('nameO').placeholder = 'Team B';
   showScreen('setupScreen');
@@ -194,6 +223,10 @@ document.getElementById('twoPlayerBtn').addEventListener('click', () => {
 /** Vs-computer mode */
 document.getElementById('vsComputerBtn').addEventListener('click', () => {
   state.mode = 'vs-computer';
+  if (state.selectedGame === 'match' && window.QuizMatch?.UI) {
+    window.QuizMatch.UI.openSetup('vs-computer');
+    return;
+  }
   document.getElementById('nameOLabel').textContent = 'Computer (Violet)';
   document.getElementById('nameO').placeholder = 'CPU';
   showScreen('setupScreen');
@@ -1274,7 +1307,9 @@ document.querySelectorAll('.screen').forEach(s => {
   s.hidden = true;
   s.classList.remove('active');
 });
+syncGameSwitcher();
 showScreen('homeScreen');
+window.addEventListener('DOMContentLoaded', () => { window.QuizMatch?.UI?.init?.(); });
 
 /* ═══════════════════════════════════════════════════════════════
    16. ONLINE BRIDGE — functions multiplayer.js calls via window.CF

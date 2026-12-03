@@ -1,0 +1,258 @@
+/* ============================================================
+   match.css — Quiz Match UI (Bioluminescent Spirit Forest Theme)
+   Mobile-first, 44px+ tap targets, calm animations.
+   ============================================================ */
+
+/* ── Home Game Switcher ─────────────────────────────────── */
+.game-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 6px;
+  background: var(--panel-deep);
+  border: 1px solid rgba(45, 226, 230, .35);
+  border-radius: var(--radius);
+  width: 100%;
+  margin-bottom: .95rem;
+}
+
+.game-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .15rem;
+  min-height: 54px;
+  padding: .6rem .5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--transition), color var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.game-tab-btn:hover { color: var(--text-soft); }
+
+.game-tab-btn.active,
+.game-tab-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, var(--spirit-teal) 0%, var(--soft-aqua) 100%);
+  color: var(--forest-night);
+  border-color: rgba(232, 250, 251, .6);
+  box-shadow: 0 0 16px var(--teal-glow);
+}
+
+.game-tab-title { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+.game-tab-sub   { font-size: .76rem; font-weight: 600; opacity: .85; }
+
+/* ── Match Setup & Toss ─────────────────────────────────── */
+.match-setup-card { display: grid; gap: .85rem; }
+.match-setup-card label { font-size: .92rem; font-weight: 600; color: var(--soft-aqua); }
+.match-setup-card input {
+  width: 100%;
+  min-height: 48px;
+  padding: .65rem .9rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(45, 226, 230, .35);
+  background: var(--panel-deep);
+  color: var(--text-soft);
+  font-size: 1rem;
+}
+
+.overs-row {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--panel-deep);
+  border: 1px solid rgba(45, 226, 230, .3);
+  border-radius: 999px;
+}
+
+.overs-btn {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+.overs-btn.active {
+  background: rgba(45, 226, 230, .2);
+  color: var(--spirit-teal);
+  box-shadow: inset 0 0 0 1px rgba(45, 226, 230, .5);
+}
+
+.toss-card { text-align: center; display: grid; gap: .85rem; }
+.toss-title { font-family: var(--font-heading); font-size: 1.8rem; color: var(--soft-aqua); }
+.toss-choices { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+
+/* ── Match Screen Scoreboard & Over Tracker ─────────────── */
+#matchScreen { padding-top: 3.6rem; }
+
+.m-scoreboard {
+  width: 100%;
+  display: grid;
+  gap: .45rem;
+  text-align: center;
+  transition: box-shadow .3s ease;
+}
+
+.m-teams-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: .92rem;
+  color: var(--text-muted);
+}
+.m-bat-team { color: var(--spirit-teal); font-weight: 700; }
+
+.m-score-main {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: .75rem;
+}
+.m-score-num {
+  font-family: var(--font-heading);
+  font-size: 2.8rem;
+  font-weight: 700;
+  color: var(--text-soft);
+  line-height: 1;
+}
+.m-overs-num { font-size: .95rem; font-weight: 600; color: var(--soft-aqua); }
+.m-crr       { font-size: .84rem; color: var(--text-muted); }
+.m-chase     { font-size: .88rem; font-weight: 600; color: var(--ember-amber); }
+
+.m-role-banner {
+  width: 100%;
+  text-align: center;
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--soft-aqua);
+  background: var(--panel-glass);
+  border: 1px solid rgba(45, 226, 230, .3);
+  border-radius: 999px;
+  padding: .4rem .9rem;
+  margin-bottom: .65rem;
+}
+
+.m-over-tracker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  margin-bottom: .75rem;
+}
+.over-ball {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: .82rem;
+  font-weight: 700;
+  background: var(--panel-deep);
+  border: 1px solid rgba(45, 226, 230, .28);
+  color: var(--text-muted);
+}
+.over-ball.ball-1   { background: rgba(45, 226, 230, .18); color: var(--soft-aqua); border-color: var(--spirit-teal); }
+.over-ball.ball-4   { background: rgba(45, 226, 230, .32); color: var(--text-soft); border-color: var(--spirit-teal); }
+.over-ball.ball-6   { background: rgba(242, 165, 65, .28); color: var(--ember-amber); border-color: var(--ember-amber); }
+.over-ball.ball-W   { background: rgba(232, 52, 58, .32); color: #ffb4b7; border-color: #e8343a; }
+.over-ball.ball-dot { color: var(--text-soft); }
+
+/* ── Step Pickers ───────────────────────────────────────── */
+.m-step-box { display: grid; gap: .75rem; }
+.m-prompt   { font-size: 1.08rem; font-weight: 600; color: var(--text-soft); text-align: center; }
+.m-sub      { font-size: .88rem; color: var(--text-muted); text-align: center; }
+
+.m-cat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .5rem;
+}
+.m-choice-btn {
+  min-height: 48px;
+  padding: .65rem .7rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(45, 226, 230, .32);
+  background: var(--panel-deep);
+  color: var(--text-soft);
+  font-size: .92rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--transition), background var(--transition);
+}
+.m-choice-btn:hover { border-color: var(--spirit-teal); background: rgba(45, 226, 230, .14); }
+
+.m-googly-btn.is-active {
+  border-color: var(--ember-amber);
+  color: var(--ember-amber);
+  box-shadow: 0 0 14px var(--amber-glow);
+}
+
+.m-shot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .55rem;
+}
+.m-shot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  min-height: 70px;
+  padding: .7rem .6rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(45, 226, 230, .35);
+  background: var(--panel-deep);
+  color: var(--text-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.m-shot-btn:hover:not(:disabled) { border-color: var(--spirit-teal); background: rgba(45, 226, 230, .12); }
+.m-shot-btn:disabled { opacity: .4; cursor: not-allowed; }
+.shot-title { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 700; color: var(--soft-aqua); }
+.shot-slog .shot-title { color: var(--ember-amber); }
+.shot-meta  { font-size: .78rem; color: var(--text-muted); }
+
+.m-pass-box, .m-result-box { display: grid; gap: .7rem; text-align: center; }
+.m-result-big { font-family: var(--font-heading); font-size: 2rem; font-weight: 700; color: var(--soft-aqua); }
+.m-result-box.is-out .m-result-big { color: var(--ember-amber); }
+.m-drs-actions { display: grid; gap: .55rem; }
+
+.m-commentary {
+  width: 100%;
+  font-size: .92rem;
+  color: var(--text-muted);
+  text-align: center;
+  min-height: 2.6em;
+  padding: .65rem .9rem;
+}
+
+/* Ball animations */
+.m-scoreboard.anim-four   { box-shadow: 0 0 28px rgba(45, 226, 230, .55); }
+.m-scoreboard.anim-six    { box-shadow: 0 0 36px rgba(242, 165, 65, .7); }
+.m-scoreboard.anim-wicket { animation: shake .38s ease both; }
+
+/* Summary cards */
+.m-summary-cards { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; width: 100%; margin-bottom: .9rem; }
+.m-sum-card {
+  background: var(--panel-glass);
+  border: 1px solid rgba(45, 226, 230, .3);
+  border-radius: var(--radius-sm);
+  padding: .85rem .75rem;
+  text-align: center;
+}
+.m-sum-card h4 { font-size: .95rem; color: var(--soft-aqua); margin-bottom: .25rem; }
+.m-sum-score { font-family: var(--font-heading); font-size: 1.8rem; font-weight: 700; color: var(--text-soft); }
+.m-sum-score span { font-size: .85rem; color: var(--text-muted); font-family: var(--font-body); }
+.m-sum-meta { font-size: .76rem; color: var(--text-muted); margin-top: .25rem; }
+
+@media (max-width: 380px) {
+  .m-cat-grid, .m-shot-grid, .m-summary-cards { grid-template-columns: 1fr; }
+}

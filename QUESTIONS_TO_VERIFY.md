@@ -80,3 +80,31 @@ Every **Head to Head** (`HIGHER_LOWER_BANK`) and **Batting Order** (`ORDER_BANK`
 | 23 | Cricket innovations chronologically | Red leather ball in Tests (1877) → White ball & coloured kits in ODIs (1977) → First Day-Night Pink Ball Test (2015) → First WTC Final (2021) | 1877, 1977, 2015, 2021 |
 | 24 | Batsmen by career ODI runs | Sanath Jayasuriya (13,430) → Ricky Ponting (13,704) → Kumar Sangakkara (14,234) → Sachin Tendulkar (18,426) | 13430 < 13704 < 14234 < 18426 |
 | 25 | IPL final venues chronologically | DY Patil, Navi Mumbai (2008) → Johannesburg (2009) → Chepauk, Chennai (2011) → Narendra Modi Stadium, Ahmedabad (2022) | 2008, 2009, 2011, 2022 |
+
+---
+
+## Quiz Match Category/Difficulty Top-ups (`QUESTION_BANK`)
+
+| # | Category | Difficulty | Question | Correct Answer |
+|---|----------|------------|----------|----------------|
+| 1 | World Cups | hard | Country winning 1979 Men's Cricket World Cup final at Lord's | West Indies |
+| 2 | World Cups | hard | Player of the Match in 1983 Cricket World Cup final | Mohinder Amarnath |
+| 3 | Test records | easy | First bowler to reach 300 Test wickets | Fred Trueman |
+| 4 | Test records | medium | English batter who scored 364 vs Australia at The Oval in 1938 | Len Hutton |
+| 5 | Test records | medium | Bowler who took 19 wickets in a single Test at Old Trafford in 1956 | Jim Laker |
+| 6 | Test records | medium | Australian batter who scored 334* in Peshawar in 1998 | Mark Taylor |
+| 7 | Test records | hard | First South African to score a Test triple century (311* in 2012) | Hashim Amla |
+| 8 | Rules and terminology | medium | Lower-order batter sent in late in the day | nightwatchman |
+| 9 | Rules and terminology | medium | Captain voluntarily ending an innings | declaration |
+| 10 | Rules and terminology | hard | Penalty runs when ball hits a fielder's helmet on the ground | 5 runs |
+| 11 | Rules and terminology | hard | Maximum width of a cricket bat under Laws of Cricket | 4.25 inches (10.8 cm) |
+| 12 | Rules and terminology | hard | Incoming batter not ready within allowed time | timed out |
+| 13 | Legendary players | medium | Australian fast bowler who partnered Dennis Lillee (309 Test wkts) | Jeff Thomson |
+| 14 | Legendary players | hard | Indian spinner nicknamed 'Turbanator' (2001 hat-trick) | Harbhajan Singh |
+| 15 | Legendary players | hard | English all-rounder who scored 149* at Headingley in 1981 | Ian Botham |
+| 16 | Legendary players | hard | New Zealand all-rounder first to 400 Test wickets (1990) | Richard Hadlee |
+| 17 | Stadiums and trivia | hard | City where Gaddafi Stadium is located | Lahore |
+| 18 | Stadiums and trivia | hard | London Test ground in Kennington | The Oval |
+| 19 | Stadiums and trivia | hard | South African ground nicknamed 'The Bullring' | Wanderers Stadium, Johannesburg |
+| 20 | Stadiums and trivia | hard | Delhi stadium renamed Arun Jaitley Stadium in 2019 | Feroz Shah Kotla |
+| 21 | Stadiums and trivia | hard | Auckland ground with short straight boundaries | Eden Park |
