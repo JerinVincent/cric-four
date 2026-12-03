@@ -1590,41 +1590,65 @@ function enterOnlineMatch(data) {
 }
 
 function buildCompactQuestionRef(category, difficulty, isGoogly, usedDB) {
-  if (isGoogly && typeof WHOAMI_BANK !== 'undefined') {
-    const picked = pickChallengeQuestion('whoami', difficulty, 'all', usedDB || {});
-    const idx = WHOAMI_BANK.indexOf(picked.raw);
-    const perm = shuffleArray([0, 1, 2, 3]);
-    return {
-      ref: { type: 'whoami', index: Math.max(0, idx), id: picked.raw.id || `whoami_${idx}`, optionOrder: perm, category: picked.raw.category, difficulty: picked.raw.difficulty },
-      key: picked.key
-    };
+  const useWhoami = isGoogly && typeof WHOAMI_BANK !== 'undefined';
+  const picked = useWhoami
+    ? pickChallengeQuestion('whoami', difficulty, 'all', usedDB || {})
+    : pickMatchQuestion(category, difficulty, usedDB || {});
+  const bank = useWhoami ? WHOAMI_BANK : QUESTION_BANK;
+  const idx = typeof picked.index === 'number' ? picked.index : bank.findIndex(q => q.id === picked.id);
+  const id = picked.id || picked.raw?.id;
+
+  if (!id || idx < 0) {
+    console.error('[QuizMatch] buildCompactQuestionRef failed to resolve question id/index', { category, difficulty, isGoogly, picked });
+    throw new Error('Failed to build compact question reference: missing id or index');
   }
-  const picked = pickMatchQuestion(category, difficulty, usedDB || {});
-  const idx = QUESTION_BANK.indexOf(picked.raw);
+
   const perm = shuffleArray([0, 1, 2, 3]);
-  return {
-    ref: { type: 'classic', index: Math.max(0, idx), id: picked.raw.id || `match_${idx}`, optionOrder: perm, category: picked.raw.category, difficulty: picked.raw.difficulty },
-    key: picked.key
+  const ref = {
+    type: useWhoami ? 'whoami' : 'classic',
+    index: idx,
+    id,
+    optionOrder: perm,
+    category: picked.raw.category,
+    difficulty: picked.raw.difficulty
   };
+  console.log('[QuizMatch] buildCompactQuestionRef', { category: ref.category, difficulty: ref.difficulty, id: ref.id });
+  return { ref, key: picked.key };
 }
 
 function resolveOnlineMatchQuestion(qRef) {
   if (!qRef) return null;
-  if (qRef.type === 'whoami' && typeof WHOAMI_BANK !== 'undefined') {
-    const raw = WHOAMI_BANK[qRef.index] || WHOAMI_BANK[0];
-    const order = qRef.optionOrder || [0, 1, 2, 3];
-    const options = order.map(i => raw.options[i]);
-    const answerIdx = order.indexOf(raw.answerIndex);
-    return { ...raw, type: 'whoami', options, answerIdx, shuffledAnswerIndex: answerIdx };
+  const isWhoami = qRef.type === 'whoami' && typeof WHOAMI_BANK !== 'undefined';
+  const bank = isWhoami ? WHOAMI_BANK : QUESTION_BANK;
+
+  let raw = qRef.id ? bank.find(q => q.id === qRef.id) : null;
+  if (!raw && typeof qRef.index === 'number' && qRef.index >= 0 && qRef.index < bank.length) {
+    console.error('[QuizMatch] resolveOnlineMatchQuestion: id not found, falling back to index', qRef);
+    raw = bank[qRef.index];
   }
-  let raw = null;
-  if (qRef.id) raw = QUESTION_BANK.find(q => q.id === qRef.id);
-  if (!raw && typeof qRef.index === 'number') raw = QUESTION_BANK[qRef.index];
-  if (!raw) raw = QUESTION_BANK[0];
+  if (!raw) {
+    console.error('[QuizMatch] resolveOnlineMatchQuestion: id not found in bank, using category/difficulty fallback', qRef);
+    raw = bank.find(q => (!qRef.category || q.category === qRef.category) && (!qRef.difficulty || q.difficulty === qRef.difficulty))
+      || bank.find(q => !qRef.category || q.category === qRef.category)
+      || bank.find(q => !qRef.difficulty || q.difficulty === qRef.difficulty);
+  }
+  if (!raw) {
+    console.error('[QuizMatch] resolveOnlineMatchQuestion: no matching question found', qRef);
+    return null;
+  }
+
+  if ((qRef.category && raw.category !== qRef.category) || (qRef.difficulty && raw.difficulty !== qRef.difficulty)) {
+    console.warn('[QuizMatch] resolveOnlineMatchQuestion: category/difficulty mismatch', {
+      ref: qRef,
+      resolved: { id: raw.id, category: raw.category, difficulty: raw.difficulty }
+    });
+  }
+  console.log('[QuizMatch] resolveOnlineMatchQuestion', { category: raw.category, difficulty: raw.difficulty, id: raw.id });
+
   const order = qRef.optionOrder || [0, 1, 2, 3];
   const options = order.map(i => raw.options[i]);
   const answerIdx = order.indexOf(raw.answerIndex);
-  return { ...raw, type: 'classic', options, answerIdx, shuffledAnswerIndex: answerIdx };
+  return { ...raw, type: isWhoami ? 'whoami' : 'classic', options, answerIdx, shuffledAnswerIndex: answerIdx };
 }
 
 function renderMatchFromDB(data) {

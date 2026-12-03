@@ -2777,7 +2777,8 @@ function pickChallengeQuestion(type, difficulty = 'all', topic = 'all', usedMap 
   }
 
   const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-  return { raw: chosen.q, key: chosen.key };
+  const index = bank.indexOf(chosen.q);
+  return { raw: chosen.q, key: chosen.key, id: chosen.q.id, index };
 }
 
 /**
@@ -2856,6 +2857,18 @@ function prepareChallengePayload(raw) {
 }
 
 /**
+ * Assign deterministic IDs once at load time so both clients resolve identical IDs.
+ */
+QUESTION_BANK.forEach((q, idx) => {
+  if (!q.id) q.id = `q-${idx}`;
+});
+if (typeof WHOAMI_BANK !== 'undefined') {
+  WHOAMI_BANK.forEach((q, idx) => {
+    if (!q.id) q.id = `whoami-${idx}`;
+  });
+}
+
+/**
  * Returns all distinct categories present in QUESTION_BANK.
  */
 function getQuestionCategories() {
@@ -2883,5 +2896,7 @@ function pickMatchQuestion(category, difficulty = 'easy', usedMap = {}) {
   }
 
   const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-  return { raw: { ...chosen.q, type: 'classic' }, key: chosen.key };
+  const index = QUESTION_BANK.indexOf(chosen.q);
+  const id = chosen.q.id || `q-${index}`;
+  return { raw: { ...chosen.q, id, type: 'classic' }, key: chosen.key, id, index };
 }
