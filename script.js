@@ -208,6 +208,16 @@ document.querySelectorAll('.game-tab-btn[data-game]').forEach(btn => {
   });
 });
 
+/** Fallback Play Online handler when multiplayer.js cannot load (e.g. file:// protocol) */
+document.getElementById('playOnlineBtn')?.addEventListener('click', () => {
+  if (window.MP) return;
+  if (location.protocol === 'file:') {
+    showToast('Online mode needs an http:// server (e.g. npx serve or GitHub Pages) — browsers block ES modules on file://.', 5000);
+  } else {
+    showToast('Online module failed to load. Check DevTools console or Firebase config.', 4000);
+  }
+});
+
 /** Two-player mode */
 document.getElementById('twoPlayerBtn').addEventListener('click', () => {
   state.mode = 'two-player';

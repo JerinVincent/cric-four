@@ -31,12 +31,24 @@ import {
 import { firebaseConfig } from './firebase-config.js';
 
 /* ═══════════════════════════════════════════════════════════════
-   FIREBASE INIT
+   FIREBASE INIT (guarded so UI listeners always attach)
 ═══════════════════════════════════════════════════════════════ */
 
-const app  = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db   = getDatabase(app);
+const isFirebaseConfigured = Boolean(
+  firebaseConfig?.apiKey &&
+  !firebaseConfig.apiKey.includes('YOUR_') &&
+  firebaseConfig.databaseURL &&
+  !firebaseConfig.databaseURL.includes('YOUR_')
+);
+
+let app = null, auth = null, db = null;
+try {
+  app  = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db   = getDatabase(app);
+} catch (err) {
+  console.warn('Firebase init deferred/failed:', err);
+}
 
 /** Room code persisted so a refresh can rejoin the same match. */
 const ROOM_LS_KEY = 'cricFour_onlineRoom';
@@ -46,10 +58,14 @@ const ROOM_LS_KEY = 'cricFour_onlineRoom';
  * Question deadlines use Date.now() + offset so both clients share one clock.
  */
 let serverTimeOffset = 0;
-onValue(ref(db, '.info/serverTimeOffset'), snap => {
-  const offset = snap.val();
-  serverTimeOffset = typeof offset === 'number' ? offset : 0;
-});
+if (db) {
+  try {
+    onValue(ref(db, '.info/serverTimeOffset'), snap => {
+      const offset = snap.val();
+      serverTimeOffset = typeof offset === 'number' ? offset : 0;
+    });
+  } catch (_) {}
+}
 
 function serverNow() {
   return Date.now() + serverTimeOffset;
@@ -84,6 +100,11 @@ const mp = {
 
 /** Sign in anonymously, then boot the lobby UI. */
 async function initOnlineMode() {
+  if (!isFirebaseConfigured || !auth) {
+    showOnlineError('Paste your Firebase config into firebase-config.js to play online.');
+    updateConnectionStatus('offline');
+    return;
+  }
   updateConnectionStatus('connecting');
   try {
     await signInAnonymously(auth);
@@ -1289,20 +1310,22 @@ function makeResultId() {
    AUTH STATE OBSERVER — wires everything together
 ═══════════════════════════════════════════════════════════════ */
 
-onAuthStateChanged(auth, user => {
-  if (user) {
-    mp.uid = user.uid;
-    updateConnectionStatus('connected');
-    const urlCode = roomFromURL();
-    if (!mp.roomRef) {
-      if (urlCode) joinRoom(urlCode);
-      else if (savedRoomCode()) tryRejoin(savedRoomCode());
+if (auth) {
+  onAuthStateChanged(auth, user => {
+    if (user) {
+      mp.uid = user.uid;
+      updateConnectionStatus('connected');
+      const urlCode = roomFromURL();
+      if (!mp.roomRef) {
+        if (urlCode) joinRoom(urlCode);
+        else if (savedRoomCode()) tryRejoin(savedRoomCode());
+      }
+    } else {
+      mp.uid = null;
+      updateConnectionStatus('offline');
     }
-  } else {
-    mp.uid = null;
-    updateConnectionStatus('offline');
-  }
-});
+  });
+}
 
 /* ═══════════════════════════════════════════════════════════════
    EXPORT PUBLIC API onto window.MP so script.js / HTML can call it
