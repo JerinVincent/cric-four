@@ -621,6 +621,7 @@ function renderFromDB(data) {
   updateConnectionStatus('connected');
   if (mp.leaving) return;
   if (data.game === 'match') {
+    if (data.status === 'waiting') return;
     renderMatchFromDB(data);
     return;
   }
@@ -1627,6 +1628,7 @@ function resolveOnlineMatchQuestion(qRef) {
 }
 
 function renderMatchFromDB(data) {
+  if (data.status === 'waiting') return;
   handlePresenceChange(data);
 
   if (data.status === 'abandoned') {
@@ -1634,6 +1636,7 @@ function renderMatchFromDB(data) {
     showOnlineError('The other player left the match.', true);
     return;
   }
+  if (document.getElementById('onlineLobbyScreen')?.classList.contains('active')) return;
 
   const ms = data.matchState;
   if (!ms) return;
