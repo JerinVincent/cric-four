@@ -95,7 +95,7 @@ async function initOnlineMode() {
 }
 
 /** Create a new room as host. */
-async function createRoom(displayName, difficulty, powerupsOn, questionTopic = 'all') {
+async function createRoom(displayName, difficulty, powerupsOn, questionTopic = 'all', challengeMode = 'mixed') {
   if (!mp.uid) return;
   const code    = generateRoomCode();
   const roomRef = ref(db, `rooms/${code}`);
@@ -108,7 +108,10 @@ async function createRoom(displayName, difficulty, powerupsOn, questionTopic = '
     createdAt:  Date.now(),
     difficulty,
     questionTopic,
+    challengeMode,
     powerups:   powerupsOn,
+    recentChallengeTypes: [],
+    challengeProgress: null,
     status:     'waiting',
     board:      Object.fromEntries(Array(42).fill(null).map((_, i) => [i, null])),
     currentPlayer: 'X',
@@ -259,48 +262,43 @@ async function submitColumnChoice(col) {
 
   mp.columnSubmitted = true;
 
-  // Choose the question once and store it in DB so both clients use it
-  const question = pickOnlineQuestion(data);
-  mp.pendingQuestion = question;
+  // Choose the challenge once and store shuffled payload in DB so both clients see identical order
+  const picked = pickOnlineChallenge(data, false);
+  mp.pendingQuestion = picked.payload;
 
-  const qJson = JSON.stringify({
-    question:   question.question,
-    options:    question.options, // already-shuffled options stored in DB
-    answerIdx:  question.shuffledAnswerIndex,
-    difficulty: question.difficulty,
-    category:   question.category,
-    origIdx:    question.origPoolIdx  // for used-question tracking
-  });
+  const recent = Array.isArray(data.recentChallengeTypes) ? [...data.recentChallengeTypes] : [];
+  recent.push(picked.payload.type || 'classic');
+  if (recent.length > 4) recent.shift();
+
+  const qJson = JSON.stringify(picked.payload);
+  const updates = {
+    currentQuestion:      qJson,
+    questionStartTime:    serverNow(),
+    pendingCol:           col,
+    challengeProgress:    null,
+    recentChallengeTypes: recent,
+    [`usedQuestionIndices/${picked.key}`]: true
+  };
+  if (Array.isArray(picked.extraKeys)) {
+    picked.extraKeys.forEach(k => { updates[`usedQuestionIndices/${k}`] = true; });
+  }
 
   try {
-    await update(mp.roomRef, {
-      currentQuestion:   qJson,
-      questionStartTime: serverNow(),
-      pendingCol:        col,
-      [`usedQuestionIndices/${question.origPoolIdx}`]: true
-    });
+    await update(mp.roomRef, updates);
   } catch (e) {
     mp.columnSubmitted = false;
     throw e;
   }
 }
 
-/** Submit an answer (active player only). */
-async function submitAnswer(selectedIndex) {
+/** Submit challenge result (active player only). */
+async function submitChallengeResult(res) {
   if (!mp.roomRef) return;
   if (!mp.awaitingOnlineAnswer || mp.answerInFlight) return;
 
-  // Keep awaitingOnlineAnswer set until the write lands, so the modal
-  // cannot open a second time while this answer is still in flight.
   mp.answerInFlight = true;
   try {
-    const snap = await get(mp.roomRef);
-    const data  = snap.val();
-    if (!data?.currentQuestion) return;
-    const qData   = JSON.parse(data.currentQuestion);
-    const correct = selectedIndex === qData.answerIdx;
-    // ⚠️  Client-side answer check — see file header for hardening notes.
-    await writeAnswerResult(correct, false);
+    await writeChallengeResult(res);
   } finally {
     mp.answerInFlight = false;
     mp.awaitingOnlineAnswer = false;
@@ -309,12 +307,12 @@ async function submitAnswer(selectedIndex) {
 }
 
 /** Submit a timeout (active player's timer fires). */
-async function submitTimeout() {
+async function submitTimeout(res) {
   if (!mp.roomRef) return;
   if (!mp.awaitingOnlineAnswer || mp.answerInFlight) return;
   mp.answerInFlight = true;
   try {
-    await writeAnswerResult(false, true);
+    await writeChallengeResult({ ...(res || {}), success: false, timeout: true });
   } finally {
     mp.answerInFlight = false;
     mp.awaitingOnlineAnswer = false;
@@ -322,41 +320,60 @@ async function submitTimeout() {
   }
 }
 
-async function writeAnswerResult(correct, timeout) {
+async function submitChallengeProgress(prog) {
+  if (!mp.roomRef) return;
+  try {
+    await update(mp.roomRef, { challengeProgress: prog });
+  } catch (_) {}
+}
+
+async function writeChallengeResult(res) {
   const snap  = await get(mp.roomRef);
   const data  = snap.val();
   const board = boardFromDB(data.board);
   const player = data.currentPlayer;
   const col    = data.pendingCol;
 
+  const success = !!(res?.success);
+  const timeout = !!(res?.timeout);
+  const tier    = res?.tier || 'single';
+  const boost   = window.ChallengeRegistry?.TIER_STREAK?.[tier] ?? 1;
+
+  let qType = res?.type || 'classic';
+  try {
+    const asked = JSON.parse(data.currentQuestion);
+    if (asked?.type) qType = asked.type;
+  } catch (_) {}
+
   // Build updated power-up state
   const pu = data.powerupState || { streaks:{X:0,O:0}, sixUsed:{X:false,O:false}, drsLeft:{X:1,O:1} };
-  if (correct) {
-    pu.streaks[player] = (pu.streaks[player] || 0) + 1;
+  if (success) {
+    pu.streaks[player] = (pu.streaks[player] || 0) + boost;
   } else {
     pu.streaks[player] = 0;
   }
 
-  let correctText = '';
-  try {
-    const asked = JSON.parse(data.currentQuestion);
-    correctText = asked?.options?.[asked.answerIdx] || '';
-  } catch (_) {}
-
   const updates = {
     lastAnswerResult: {
       id: makeResultId(),
-      player, correct, timeout,
+      player,
+      type: qType,
+      success,
+      correct: success,
+      timeout,
+      tier,
+      detail: res?.detail ? JSON.stringify(res.detail) : '',
       moveCount: data.moveCount
     },
-    lastCorrectAnswer: correct ? null : correctText,
-    powerupState:     pu,
-    currentQuestion:  null,
+    lastCorrectAnswer: success ? null : (res?.correctText || ''),
+    powerupState:      pu,
+    currentQuestion:   null,
     questionStartTime: null,
-    pendingCol:       null
+    pendingCol:        null,
+    challengeProgress: null
   };
 
-  if (correct) {
+  if (success) {
     // Apply disc drop to board
     const row = lowestEmptyRow_online(col, board);
     if (row !== -1) {
@@ -678,14 +695,15 @@ function renderBoardFromState(board, data) {
 }
 
 function handleActiveQuestion(data, opts = {}) {
-  const isMyTurn = data.currentPlayer === mp.playerSlot;
-  const qData    = JSON.parse(data.currentQuestion);
-  const elapsed  = Math.floor((serverNow() - data.questionStartTime) / 1000);
-  const remaining = Math.max(0, 15 - elapsed);
+  const isMyTurn  = data.currentPlayer === mp.playerSlot;
+  const qData     = JSON.parse(data.currentQuestion);
+  const type      = qData.type || 'classic';
+  const duration  = window.ChallengeRegistry?.META?.[type]?.duration || 15;
+  const elapsed   = Math.floor((serverNow() - data.questionStartTime) / 1000);
+  const remaining = Math.max(0, duration - elapsed);
   const superOver = !!opts.superOver;
 
   if (remaining <= 0 && isMyTurn && !mp.awaitingOnlineAnswer) {
-    // Timer already expired — submit timeout. Flag stays set until the write finishes.
     mp.awaitingOnlineAnswer = true;
     mp.columnSubmitted = false;
     if (superOver) submitSuperOverAnswer(-1);
@@ -698,31 +716,31 @@ function handleActiveQuestion(data, opts = {}) {
     mp.columnSubmitted = false;
     openOnlineQuestionModal(qData, remaining, data.pendingCol, superOver);
   } else if (!isMyTurn) {
-    showOpponentAnsweringView(qData, remaining);
+    showOpponentAnsweringView(data, qData, remaining);
   }
 }
 
 function openOnlineQuestionModal(qData, remaining, col, superOver) {
-  // Use script.js's existing modal infrastructure
   CF.state.awaitingAnswer = true;
   CF.state.pendingCol = col;
-  CF.state.currentQuestion = {
-    question:            qData.question,
-    options:             qData.options,
-    shuffledAnswerIndex: qData.answerIdx,
-    difficulty:          qData.difficulty,
-    category:            qData.category
-  };
+  CF.state.currentQuestion = qData;
 
-  CF.openModalFromData(CF.state.currentQuestion, remaining, {
-    contextLabel: superOver ? '⚡ Super Over' : '',
-    onAnswer: (selectedIndex) => superOver ? submitSuperOverAnswer(selectedIndex) : submitAnswer(selectedIndex),
-    onTimeout: () => superOver ? submitSuperOverAnswer(-1) : submitTimeout()
+  CF.openModalFromData(qData, remaining, {
+    contextLabel: superOver ? 'Super Over' : '',
+    onProgress: (prog) => { if (!superOver) submitChallengeProgress(prog); },
+    onResult: (res) => {
+      if (superOver) {
+        const idx = res?.detail?.selectedIndex ?? (res?.success ? qData.answerIdx : -1);
+        submitSuperOverAnswer(idx);
+      } else {
+        submitChallengeResult(res);
+      }
+    },
+    onTimeout: (res) => superOver ? submitSuperOverAnswer(-1) : submitTimeout(res)
   });
 }
 
-function showOpponentAnsweringView(qData, remaining) {
-  // Hide options, show waiting banner
+function showOpponentAnsweringView(data, qData, remaining) {
   let el = document.getElementById('opponentAnsweringBanner');
   if (!el) {
     el = document.createElement('div');
@@ -730,21 +748,24 @@ function showOpponentAnsweringView(qData, remaining) {
     el.className = 'opponent-answering-banner';
     document.getElementById('gameScreen').appendChild(el);
   }
-  const opp = mp.playerSlot === 'X' ? CF.state.names.O : CF.state.names.X;
-  el.innerHTML = `
-    <div class="oab-inner">
-      <span class="oab-icon">🎯</span>
-      <p class="oab-text"><strong>${opp}</strong> is answering…</p>
-      <div class="oab-timer">${remaining}s</div>
-    </div>`;
+  const type = qData.type || 'classic';
+  const handler = window.ChallengeRegistry?.[type] || window.ChallengeRegistry?.classic;
 
-  // Countdown display (cosmetic only — no game logic)
-  clearInterval(el._timerInterval);
+  function paint(secs) {
+    if (handler?.renderOpponentView) {
+      handler.renderOpponentView(data, el, secs);
+    } else {
+      const opp = mp.playerSlot === 'X' ? CF.state.names.O : CF.state.names.X;
+      el.innerHTML = `<div class="oab-inner"><p class="oab-text"><strong>${opp}</strong> is answering…</p><div class="oab-timer">${secs}s</div></div>`;
+    }
+  }
+
   let secs = remaining;
+  paint(secs);
+  clearInterval(el._timerInterval);
   el._timerInterval = setInterval(() => {
     secs = Math.max(0, secs - 1);
-    const td = el.querySelector('.oab-timer');
-    if (td) td.textContent = `${secs}s`;
+    paint(secs);
     if (secs <= 0) clearInterval(el._timerInterval);
   }, 1000);
 }
@@ -755,20 +776,22 @@ function handleAnswerResult(data) {
   if (res.id === mp.lastShownResultId) return;
   mp.lastShownResultId = res.id;
 
-  // Remove any opponent-answering banner
   document.getElementById('opponentAnsweringBanner')?.remove();
   clearOnlineModal();
 
-  // Show brief feedback toast
-  if (res.correct) {
-    CF.playSound('bat');
-    showToastFromMP('🎉 Howzat! Disc dropped!');
+  const ok = res.success ?? res.correct;
+  const tier = res.tier || 'single';
+  const tierLabel = window.ChallengeRegistry?.TIER_LABEL?.[tier] || 'Single';
+
+  if (ok) {
+    CF.playSound(tier === 'six' ? 'six' : 'bat');
+    showToastFromMP(tier === 'single' ? 'Howzat! Disc dropped!' : `Howzat! ${tierLabel} — Disc dropped!`);
   } else {
     CF.playSound('wicket');
     const correctText = data.lastCorrectAnswer || '';
     showToastFromMP(res.timeout
-      ? `⏰ ${CF.state.names[res.player]} timed out! Turn passes.`
-      : `💥 Wrong! Turn passes. ${correctText ? 'Answer: ' + correctText : ''}`
+      ? `${CF.state.names[res.player]} timed out! Turn passes.`
+      : `Bowled out! Turn passes. ${correctText ? 'Answer: ' + correctText : ''}`
     , 3000);
   }
 }
@@ -1037,23 +1060,22 @@ function setupLeaveButton() {
    QUESTION SELECTION (client-side — see file header re: security)
 ═══════════════════════════════════════════════════════════════ */
 
+function pickOnlineChallenge(data, forceClassic = false) {
+  const usedDB  = data.usedQuestionIndices || {};
+  const topic   = data.questionTopic || 'all';
+  const mode    = forceClassic ? 'classic' : (data.challengeMode || 'mixed');
+  const recent  = Array.isArray(data.recentChallengeTypes) ? data.recentChallengeTypes : [];
+  const type    = typeof pickChallengeType === 'function'
+    ? pickChallengeType(data.difficulty, recent, mode)
+    : 'classic';
+
+  const picked = pickChallengeQuestion(type, data.difficulty, topic, usedDB);
+  const payload = prepareChallengePayload(picked.raw);
+  return { payload, key: picked.key, extraKeys: picked.extraKeys };
+}
+
 function pickOnlineQuestion(data) {
-  // Build the used-indices set from DB
-  const usedDB   = data.usedQuestionIndices || {};
-  const topic    = data.questionTopic || 'all';
-  const pool     = typeof getFilteredQuestions === 'function'
-    ? getFilteredQuestions(data.difficulty, topic)
-    : typeof getQuestionsByDifficulty === 'function'
-      ? getQuestionsByDifficulty(data.difficulty)
-      : [...QUESTION_BANK];
-
-  let candidates = pool.filter((_, i) => !usedDB[i]);
-  if (candidates.length === 0) candidates = pool; // reshuffle
-
-  const raw = candidates[Math.floor(Math.random() * candidates.length)];
-  const q   = prepareQuestion(raw); // shuffles options
-  q.origPoolIdx = pool.indexOf(raw);
-  return q;
+  return pickOnlineChallenge(data, true).payload;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1324,7 +1346,7 @@ function submitCreate() {
   err.hidden = true;
   if (!mp.uid) { showOnlineError('Still connecting, try again in a second.'); return; }
   rememberName(name);
-  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled, CF.state.questionTopic);
+  createRoom(name, CF.state.difficulty, CF.state.powerupsEnabled, CF.state.questionTopic, CF.state.challengeMode);
 }
 $('createRoomBtn').addEventListener('click', submitCreate);
 $('onlineName').addEventListener('keydown', e => { if (e.key === 'Enter') submitCreate(); });

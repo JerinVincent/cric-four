@@ -66,6 +66,14 @@
       </div>
       <p class="option-hint">Pick a round theme — you can switch it before any rematch.</p>
     </div>
+    <div class="setting-row" role="group" aria-labelledby="challengeModeLabel">
+      <p id="challengeModeLabel" class="option-label">Challenges</p>
+      <div class="btn-row">
+        <button type="button" class="diff-btn active" data-challenge-mode="mixed"   aria-pressed="true">Mixed</button>
+        <button type="button" class="diff-btn"        data-challenge-mode="classic" aria-pressed="false">Classic only</button>
+      </div>
+      <p class="option-hint">Mixed includes Googly, Head to Head, Rapid Over &amp; Batting Order.</p>
+    </div>
     <div class="setting-row" role="group" aria-labelledby="powerupsLabel">
       <p id="powerupsLabel" class="option-label">Power-ups</p>
       <div class="btn-row">
@@ -363,16 +371,25 @@
     </div>
     <p class="timer-countdown" id="timerCountdown" aria-live="polite">15</p>
 
-    <!-- Context label (e.g. "Super Over – Team A must answer") -->
+    <!-- Challenge type banner -->
+    <div class="challenge-banner" id="challengeBanner" hidden>
+      <span class="challenge-banner-ico" id="challengeBannerIco" aria-hidden="true"></span>
+      <span class="challenge-banner-text" id="challengeBannerText"></span>
+    </div>
+
+    <!-- Context label (Super Over / DRS) -->
     <p class="modal-context" id="modalContext" hidden></p>
 
-    <!-- Question text -->
-    <p class="modal-question" id="modalQuestion"></p>
-
-    <!-- Answer options -->
-    <div class="modal-options" id="modalOptions" role="group" aria-label="Answer options">
-      <!-- 4 buttons injected by JS -->
+    <!-- Classic MCQ container (kept for backwards-compatible IDs) -->
+    <div id="classicContainer">
+      <p class="modal-question" id="modalQuestion"></p>
+      <div class="modal-options" id="modalOptions" role="group" aria-label="Answer options">
+        <!-- 4 buttons injected by JS -->
+      </div>
     </div>
+
+    <!-- Dynamic challenge body for Googly, Head to Head, Rapid Over, Batting Order -->
+    <div id="challengeBody" hidden></div>
 
     <!-- Feedback -->
     <div class="modal-feedback" id="modalFeedback" aria-live="assertive" aria-atomic="true" hidden>
@@ -391,8 +408,9 @@
 ══════════════════════════════════════════════════════════════ -->
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<!-- Scripts (questions first, then game logic) -->
+<!-- Scripts (questions, challenges, game logic, multiplayer) -->
 <script src="questions.js"></script>
+<script src="challenges.js"></script>
 <script src="script.js"></script>
 <script type="module" src="multiplayer.js"></script>
 </body>

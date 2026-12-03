@@ -31,6 +31,7 @@
         "createdAt": { ".validate": "newData.isNumber()" },
         "difficulty":{ ".validate": "newData.isString()" },
         "questionTopic":{ ".validate": "newData.isString()" },
+        "challengeMode":{ ".validate": "newData.isString()" },
         "powerups":  { ".validate": "newData.isBoolean()" },
         "status": {
           ".validate": "newData.isString() && newData.val().matches(/^(waiting|playing|superover|finished|abandoned)$/)"
@@ -71,11 +72,23 @@
 
         /* Result of the last answer */
         "lastAnswerResult": {
-          "id":      { ".validate": "newData.isString()" },
-          "player":  { ".validate": "newData.isString()" },
-          "correct": { ".validate": "newData.isBoolean()" },
-          "timeout": { ".validate": "newData.isBoolean()" },
+          "id":        { ".validate": "newData.isString()" },
+          "player":    { ".validate": "newData.isString()" },
+          "type":      { ".validate": "newData.isString()" },
+          "success":   { ".validate": "newData.isBoolean()" },
+          "correct":   { ".validate": "newData.isBoolean()" },
+          "timeout":   { ".validate": "newData.isBoolean()" },
+          "tier":      { ".validate": "newData.isString()" },
+          "detail":    { ".validate": "newData.isString()" },
           "moveCount": { ".validate": "newData.isNumber()" }
+        },
+        "lastCorrectAnswer": { ".validate": "newData.isString() || newData.val() === null" },
+        "challengeProgress": {
+          "index":        { ".validate": "newData.isNumber()" },
+          "correctCount": { ".validate": "newData.isNumber()" }
+        },
+        "recentChallengeTypes": {
+          "$i": { ".validate": "newData.isString()" }
         },
 
         /* Power-up state */

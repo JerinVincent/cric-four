@@ -81,6 +81,25 @@ When the board is completely full with no 4-in-a-row:
 
 ---
 
+## Challenge Types & Tiers
+
+When **Challenges: Mixed** is selected (default), each turn picks a weighted random challenge (never repeating the same type more than twice in a row):
+
+| Challenge Type | Time | Goal | Tier Reward |
+|----------------|------|------|-------------|
+| **Classic** | 15s | 4-option multiple choice | Single (+1 streak) |
+| **Googly (Who Am I?)** | 20s | 5 clues revealed every 4s; 1 guess from 4 names | Clue 1–2: **SIX!** (+3), Clue 3: **FOUR!** (+2), Clue 4–5: **Single** (+1) |
+| **Head to Head** | 8s | Pick the higher value (A or B); 3-chain on Hard | Single (+1) / **FOUR!** (+2) on Hard 3-chain |
+| **Rapid Over** | 6s × 3 | 3 True/False statements; need 2/3 | 2/3: **Single** (+1), 3/3: **FOUR!** (+2) |
+| **Batting Order** | 20s | Tap 4 items in exact order (Medium/Hard) | **FOUR!** (+2) |
+
+### Difficulty Weights
+- **Easy**: Classic 45%, Rapid Over 25%, Head to Head 20%, Googly 10%, Batting Order 0%
+- **Medium / All**: Classic 30%, Rapid Over 15%, Head to Head 20%, Googly 20%, Batting Order 15%
+- **Hard**: Classic 20%, Rapid Over 10%, Head to Head 20%, Googly 25%, Batting Order 25%
+
+---
+
 ## How to Add New Questions
 
 Open `questions.js` and push a new object anywhere inside the `QUESTION_BANK` array:

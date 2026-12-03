@@ -52,6 +52,7 @@ const state = {
   playerSlot: null,             // 'X' | 'O' when mode is online
   difficulty: 'easy',
   questionTopic: 'all',
+  challengeMode: 'mixed',       // 'mixed' | 'classic'
   powerupsEnabled: true,
 
   currentPlayer: 'X',
@@ -64,15 +65,18 @@ const state = {
   pendingCol:   null,            // column the player tapped
   questionPool: [],
   usedQuestions: new Set(),
+  usedChallengeMap: {},          // { 'whoami_2': true, ... }
+  recentChallengeTypes: [],
   timerInterval: null,
   timerRemaining: QUESTION_TIME,
   currentQuestion: null,
+  currentChallengeRaw: null,
   awaitingAnswer: false,
   muted: false,
   gameOver: false,
 
   /* Power-up state */
-  streaks:   { X: 0, O: 0 },   // consecutive correct answers
+  streaks:   { X: 0, O: 0 },   // consecutive streak points (+1/+2/+3)
   sixUsed:   { X: false, O: false },  // "Six!" one-shot per game
   drsLeft:   { X: 1, O: 1 },   // DRS reviews remaining
 
@@ -83,6 +87,7 @@ const state = {
 
   /* Tracks last answer result for the Continue button */
   _lastAnswerCorrect: false,
+  _lastAnswerTier: 'single',
   _isSuperOverTurn: false,
   _isDRSRetry: false,
 };
@@ -152,6 +157,19 @@ document.addEventListener('click', e => {
   }
 });
 
+/** Challenges mode toggle (Mixed / Classic only) */
+document.querySelectorAll('.diff-btn[data-challenge-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn[data-challenge-mode]').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    state.challengeMode = btn.dataset.challengeMode;
+  });
+});
+
 /** Power-ups toggle */
 document.querySelectorAll('.diff-btn[data-powerups]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -216,6 +234,8 @@ function startNewRound() {
   state.sixUsed        = { X: false, O: false };
   state.drsLeft        = { X: 1, O: 1 };
   state.usedQuestions  = new Set();
+  state.usedChallengeMap = {};
+  state.recentChallengeTypes = [];
   state.questionPool   = buildPool();
   state._isDRSRetry    = false;
   state._isSuperOverTurn = false;
@@ -367,26 +387,46 @@ function handleColClick(col) {
    6. QUESTION MODAL  (same API as Cric Tac Toe)
 ═══════════════════════════════════════════════════════════════ */
 
+function nextChallenge(forceClassic = false) {
+  const mode = forceClassic ? 'classic' : state.challengeMode;
+  const type = typeof pickChallengeType === 'function'
+    ? pickChallengeType(state.difficulty, state.recentChallengeTypes, mode)
+    : 'classic';
+
+  state.recentChallengeTypes.push(type);
+  if (state.recentChallengeTypes.length > 4) state.recentChallengeTypes.shift();
+
+  const picked = pickChallengeQuestion(type, state.difficulty, state.questionTopic, state.usedChallengeMap);
+  state.usedChallengeMap[picked.key] = true;
+  if (Array.isArray(picked.extraKeys)) picked.extraKeys.forEach(k => { state.usedChallengeMap[k] = true; });
+  return picked.raw;
+}
+
 function openQuestionModal(opts = {}) {
-  /*
-   * opts.contextLabel — string shown above the question (e.g., Super Over info)
-   * opts.questionOverride — specific question object (e.g., DRS retry)
-   */
   state.awaitingAnswer = true;
 
-  const raw = opts.questionOverride ?? nextQuestion();
-  state.currentQuestion = prepareQuestion(raw);
+  const raw = opts.questionOverride ?? nextChallenge(!!opts.forceClassic);
+  state.currentChallengeRaw = raw;
+  const prepared = prepareChallengePayload(raw);
+  state.currentQuestion = prepared;
 
-  const { question, options, difficulty, category } = state.currentQuestion;
+  const type = prepared.type || 'classic';
+  const handler = window.ChallengeRegistry?.[type] || window.ChallengeRegistry?.classic;
+  const meta = handler?.meta || { label: 'Classic', banner: 'CLASSIC!', duration: 15, iconSvg: '' };
 
-  document.getElementById('modalQuestion').textContent = question;
-  document.getElementById('modalCategory').textContent = category;
-
+  document.getElementById('modalCategory').textContent = prepared.category || meta.label;
   const diffEl = document.getElementById('modalDifficulty');
-  diffEl.textContent = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
-  diffEl.className   = `modal-difficulty ${difficulty}`;
+  const diff = prepared.difficulty || state.difficulty || 'easy';
+  diffEl.textContent = diff.charAt(0).toUpperCase() + diff.slice(1);
+  diffEl.className   = `modal-difficulty ${diff}`;
 
-  // Context label (Super Over / DRS)
+  const bannerEl = document.getElementById('challengeBanner');
+  if (bannerEl) {
+    document.getElementById('challengeBannerIco').innerHTML  = meta.iconSvg || '';
+    document.getElementById('challengeBannerText').textContent = meta.banner;
+    bannerEl.hidden = false;
+  }
+
   const ctxEl = document.getElementById('modalContext');
   if (opts.contextLabel) {
     ctxEl.textContent = opts.contextLabel;
@@ -395,108 +435,61 @@ function openQuestionModal(opts = {}) {
     ctxEl.hidden = true;
   }
 
-  // Build option buttons
-  const optionsEl = document.getElementById('modalOptions');
-  optionsEl.innerHTML = '';
-  options.forEach((opt, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'option-btn';
-    btn.textContent = opt;
-    btn.dataset.index = i;
-    btn.setAttribute('aria-label', `Option ${String.fromCharCode(65 + i)}: ${opt}`);
-    btn.addEventListener('click', () => handleAnswer(i));
-    optionsEl.appendChild(btn);
-  });
-
-  // Hide feedback / continue
   const feedback = document.getElementById('modalFeedback');
   feedback.hidden = true;
   feedback.className = 'modal-feedback';
   document.getElementById('continueBtn').hidden = true;
 
-  // Reset timer bar
-  document.getElementById('timerBar').style.width = '100%';
-  document.getElementById('timerBar').classList.remove('warning');
-  document.getElementById('timerCountdown').classList.remove('warning');
-
-  // Show modal
   const modal = document.getElementById('questionModal');
   modal.hidden = false;
   modal.removeAttribute('hidden');
 
-  startTimer();
-  setTimeout(() => optionsEl.querySelector('.option-btn')?.focus(), 100);
+  const bodyEl = document.getElementById('challengeBody');
+  handler.render(prepared, bodyEl, {
+    onTick: (secs, total) => updateTimerDisplay(secs, total),
+    onComplete: (res) => showChallengeFeedback(res)
+  });
 }
 
-function startTimer() {
-  clearInterval(state.timerInterval);
-  state.timerRemaining = QUESTION_TIME;
-  updateTimerDisplay(QUESTION_TIME);
-
-  state.timerInterval = setInterval(() => {
-    state.timerRemaining -= 1;
-    updateTimerDisplay(state.timerRemaining);
-    if (state.timerRemaining <= 0) {
-      clearInterval(state.timerInterval);
-      handleTimeout();
-    }
-  }, 1000);
-}
-
-function updateTimerDisplay(secs) {
-  const pct = (secs / QUESTION_TIME) * 100;
+function updateTimerDisplay(secs, total = QUESTION_TIME) {
+  const denom = total || QUESTION_TIME;
+  const pct = Math.max(0, Math.min(100, (secs / denom) * 100));
   const bar = document.getElementById('timerBar');
   const cd  = document.getElementById('timerCountdown');
   bar.style.width = `${pct}%`;
   cd.textContent  = secs;
-  const warn = secs <= 5;
+  const warn = secs <= Math.min(5, Math.ceil(denom * 0.35));
   bar.classList.toggle('warning', warn);
   cd.classList.toggle('warning', warn);
+  document.getElementById('timerAriaBar').setAttribute('aria-valuemax', denom);
   document.getElementById('timerAriaBar').setAttribute('aria-valuenow', secs);
-}
-
-function handleTimeout() {
-  playSound('wicket');
-  showAnswerFeedback(false, true);
 }
 
 /* ═══════════════════════════════════════════════════════════════
    7. ANSWER HANDLING
 ═══════════════════════════════════════════════════════════════ */
 
-function handleAnswer(selectedIndex) {
-  if (!state.awaitingAnswer) return;
-  clearInterval(state.timerInterval);
-  document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
-  const correct = selectedIndex === state.currentQuestion.shuffledAnswerIndex;
-  showAnswerFeedback(correct, false, selectedIndex);
-}
-
-function showAnswerFeedback(correct, timeout = false, selectedIndex = -1) {
-  const opts       = document.querySelectorAll('.option-btn');
-  const correctIdx = state.currentQuestion.shuffledAnswerIndex;
-
-  if (opts[correctIdx]) opts[correctIdx].classList.add('correct');
-  if (!correct && selectedIndex >= 0 && opts[selectedIndex]) {
-    opts[selectedIndex].classList.add('wrong');
-  }
+function showChallengeFeedback(res) {
+  const success  = !!res?.success;
+  const tier     = res?.tier || 'single';
+  const timeout  = !!res?.timeout;
+  const tierName = window.ChallengeRegistry?.TIER_LABEL?.[tier] || 'Single';
 
   const feedbackEl = document.getElementById('modalFeedback');
   const textEl     = document.getElementById('feedbackText');
   const answerEl   = document.getElementById('correctAnswerText');
 
-  if (correct) {
+  if (success) {
     feedbackEl.className = 'modal-feedback correct';
-    textEl.textContent   = '🎉 Howzat!';
-    answerEl.textContent = '';
+    textEl.textContent   = tier === 'single' ? 'Howzat! — Single' : `Howzat! — ${tierName}`;
+    answerEl.textContent = res?.detail?.clueNumber ? `Solved on clue ${res.detail.clueNumber}` : (res?.detail?.score ? `${res.detail.score}/3 correct` : '');
     document.querySelector('.modal-box').classList.add('flash-correct');
-    playSound('bat');
+    playSound(tier === 'six' ? 'six' : 'bat');
     setTimeout(() => document.querySelector('.modal-box').classList.remove('flash-correct'), 500);
   } else {
     feedbackEl.className = 'modal-feedback wrong';
-    textEl.textContent   = timeout ? '⏰ Time out! Bowled out!' : '💥 Bowled out!';
-    const correctText    = state.currentQuestion.options[correctIdx];
-    answerEl.textContent = `Correct answer: ${correctText}`;
+    textEl.textContent   = timeout ? 'Time out! Bowled out!' : 'Bowled out!';
+    answerEl.textContent = res?.correctText ? `Correct answer: ${res.correctText}` : '';
     document.querySelector('.modal-box').classList.add('shake');
     setTimeout(() => document.querySelector('.modal-box').classList.remove('shake'), 500);
     playSound('wicket');
@@ -505,7 +498,8 @@ function showAnswerFeedback(correct, timeout = false, selectedIndex = -1) {
   feedbackEl.hidden = false;
   document.getElementById('continueBtn').hidden = false;
   document.getElementById('continueBtn').focus();
-  state._lastAnswerCorrect = correct;
+  state._lastAnswerCorrect = success;
+  state._lastAnswerTier    = tier;
 }
 
 /** Continue button handler */
@@ -515,11 +509,13 @@ document.getElementById('continueBtn').addEventListener('click', () => {
   if (state._isSuperOverTurn) {
     applySuperOverAnswer(state._lastAnswerCorrect);
   } else {
-    applyAnswerResult(state._lastAnswerCorrect);
+    applyAnswerResult(state._lastAnswerCorrect, state._lastAnswerTier);
   }
 });
 
 function closeModal() {
+  window.ChallengeRegistry?.classic?.stopTimer?.();
+  clearInterval(state.timerInterval);
   document.getElementById('questionModal').hidden = true;
   state.awaitingAnswer = false;
 }
@@ -528,18 +524,13 @@ function closeModal() {
    7b. APPLY ANSWER RESULT (normal gameplay)
 ═══════════════════════════════════════════════════════════════ */
 
-function applyAnswerResult(correct) {
+function applyAnswerResult(correct, tier = 'single') {
   const player = state.currentPlayer;
-
-  /* ── DRS retry logic ─────────────────────────── */
-  if (!correct && !state._isDRSRetry && state.powerupsEnabled && state.drsLeft[player] > 0) {
-    // DRS is available but we do NOT auto-trigger; player must click the badge
-    // Just fall through to wrong-answer path
-  }
+  const boost  = window.ChallengeRegistry?.TIER_STREAK?.[tier] ?? 1;
 
   /* ── Update streak ───────────────────────────── */
   if (correct) {
-    state.streaks[player]++;
+    state.streaks[player] += boost;
   } else {
     state.streaks[player] = 0;
   }
@@ -686,33 +677,31 @@ function triggerAITurn() {
   const col = chooseBestColumn();
   state.pendingCol = col;
 
-  const accuracy    = AI_ACCURACY[state.difficulty] ?? 0.60;
-  const aiIsCorrect = Math.random() < accuracy;
-
   openQuestionModal();
 
-  const delay = 1600 + Math.random() * 900;
+  const type = state.currentQuestion?.type || 'classic';
+  const handler = window.ChallengeRegistry?.[type] || window.ChallengeRegistry?.classic;
+  const aiRes = handler.simulateAI(state.currentQuestion, state.difficulty);
+
   setTimeout(() => {
     if (!state.awaitingAnswer) return;
-    clearInterval(state.timerInterval);
-    document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+    handler.stopTimer?.();
+    document.querySelectorAll('#questionModal button').forEach(b => {
+      if (b.id !== 'continueBtn') b.disabled = true;
+    });
 
-    const correctIdx = state.currentQuestion.shuffledAnswerIndex;
-    let chosenIdx;
-    if (aiIsCorrect) {
-      chosenIdx = correctIdx;
-    } else {
-      const wrong = [0, 1, 2, 3].filter(i => i !== correctIdx);
-      chosenIdx   = wrong[Math.floor(Math.random() * wrong.length)];
-    }
-
-    showAnswerFeedback(aiIsCorrect, false, chosenIdx);
+    showChallengeFeedback({
+      success: aiRes.success,
+      tier: aiRes.tier || 'single',
+      detail: aiRes.detail || {},
+      correctText: window.ChallengeRegistry?.[type]?.getResult?.()?.correctText || ''
+    });
 
     setTimeout(() => {
       closeModal();
-      applyAnswerResult(aiIsCorrect);
-    }, 1800);
-  }, delay);
+      applyAnswerResult(aiRes.success, aiRes.tier || 'single');
+    }, 1700);
+  }, aiRes.delayMs || 1800);
 }
 
 /**
@@ -917,17 +906,11 @@ function attemptDRS() {
   if (!state._lastAnswerCorrect) {
     state.drsLeft[p]--;
     state._isDRSRetry = true;
-    // Re-open the same question for a retry
     closeModal();
-    const retryQ = state.currentQuestion; // same question, already prepared
+    const retryRaw = state.currentChallengeRaw || state.currentQuestion;
     openQuestionModal({
-      contextLabel: `📺 DRS Review – Try again, ${state.names[p]}!`,
-      questionOverride: {
-        ...retryQ,
-        // Reshuffle options for retry fairness
-        options: retryQ.options,
-        shuffledAnswerIndex: retryQ.shuffledAnswerIndex
-      }
+      contextLabel: `DRS Review – Try again, ${state.names[p]}!`,
+      questionOverride: retryRaw
     });
     renderPowerupBadges();
   }
@@ -976,28 +959,26 @@ function runSuperOverQuestion(player) {
   const ctxLabel = `⚡ Super Over — ${state.names[player]}, answer to win!`;
 
   if (state.mode === 'vs-computer' && player === 'O') {
-    // AI answers
-    openQuestionModal({ contextLabel: ctxLabel });
+    // AI answers Super Over (classic question)
+    openQuestionModal({ contextLabel: ctxLabel, forceClassic: true });
     const accuracy    = AI_ACCURACY[state.difficulty] ?? 0.60;
     const aiIsCorrect = Math.random() < accuracy;
     const delay       = 1600 + Math.random() * 900;
 
     setTimeout(() => {
       if (!state.awaitingAnswer) return;
-      clearInterval(state.timerInterval);
+      window.ChallengeRegistry?.classic?.stopTimer?.();
       document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
-      const correctIdx = state.currentQuestion.shuffledAnswerIndex;
-      const chosenIdx  = aiIsCorrect ? correctIdx : [0,1,2,3].filter(i => i !== correctIdx)[0];
-      showAnswerFeedback(aiIsCorrect, false, chosenIdx);
+      showChallengeFeedback({ success: aiIsCorrect, tier: 'single', detail: {} });
 
       setTimeout(() => {
         closeModal();
         state._isSuperOverTurn = false;
         applySuperOverAnswer(aiIsCorrect);
-      }, 1800);
+      }, 1600);
     }, delay);
   } else {
-    openQuestionModal({ contextLabel: ctxLabel });
+    openQuestionModal({ contextLabel: ctxLabel, forceClassic: true });
   }
 }
 
@@ -1171,6 +1152,22 @@ function playSound(name) {
         src.start();
         break;
       }
+      case 'six': {
+        [330, 440, 554, 659].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const t0 = ctx.currentTime + i * 0.055;
+          gain.gain.setValueAtTime(0, t0);
+          gain.gain.linearRampToValueAtTime(0.22, t0 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+          osc.start(t0);
+          osc.stop(t0 + 0.28);
+        });
+        break;
+      }
       case 'crowd': {
         [220, 277, 330].forEach((freq, i) => {
           const osc = ctx.createOscillator();
@@ -1293,17 +1290,22 @@ function openModalFromData(question, remainingSecs, handlers = {}) {
   state.currentQuestion = question;
   state._onlineHandlers = handlers;
 
-  const qText = question.question;
-  const options = question.options || [];
-  const difficulty = question.difficulty || 'easy';
-  const category = question.category || '';
+  const type = question.type || 'classic';
+  const handler = window.ChallengeRegistry?.[type] || window.ChallengeRegistry?.classic;
+  const meta = handler?.meta || { label: 'Classic', banner: 'CLASSIC!', duration: 15, iconSvg: '' };
 
-  document.getElementById('modalQuestion').textContent = qText;
-  document.getElementById('modalCategory').textContent = category;
-
+  document.getElementById('modalCategory').textContent = question.category || meta.label;
   const diffEl = document.getElementById('modalDifficulty');
-  diffEl.textContent = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
-  diffEl.className   = `modal-difficulty ${difficulty}`;
+  const diff = question.difficulty || 'easy';
+  diffEl.textContent = diff.charAt(0).toUpperCase() + diff.slice(1);
+  diffEl.className   = `modal-difficulty ${diff}`;
+
+  const bannerEl = document.getElementById('challengeBanner');
+  if (bannerEl) {
+    document.getElementById('challengeBannerIco').innerHTML  = meta.iconSvg || '';
+    document.getElementById('challengeBannerText').textContent = meta.banner;
+    bannerEl.hidden = false;
+  }
 
   const ctxEl = document.getElementById('modalContext');
   if (handlers.contextLabel) {
@@ -1313,60 +1315,29 @@ function openModalFromData(question, remainingSecs, handlers = {}) {
     ctxEl.hidden = true;
   }
 
-  const optionsEl = document.getElementById('modalOptions');
-  optionsEl.innerHTML = '';
-  options.forEach((opt, i) => {
-    const btn = document.createElement('button');
-    btn.className = 'option-btn';
-    btn.textContent = opt;
-    btn.dataset.index = i;
-    btn.setAttribute('aria-label', `Option ${String.fromCharCode(65 + i)}: ${opt}`);
-    btn.addEventListener('click', () => {
-      if (!state.awaitingAnswer) return;
-      clearInterval(state.timerInterval);
-      state.awaitingAnswer = false;
-      document.querySelectorAll('.option-btn').forEach(b => { b.disabled = true; });
-      handlers.onAnswer?.(i);
-    });
-    optionsEl.appendChild(btn);
-  });
-
   const feedback = document.getElementById('modalFeedback');
   feedback.hidden = true;
   feedback.className = 'modal-feedback';
   document.getElementById('continueBtn').hidden = true;
 
-  const secs = Math.max(0, Math.ceil(remainingSecs));
-  document.getElementById('timerBar').style.width = '100%';
-  document.getElementById('timerBar').classList.remove('warning');
-  document.getElementById('timerCountdown').classList.remove('warning');
-  updateTimerDisplay(secs);
-
   const modal = document.getElementById('questionModal');
   modal.hidden = false;
   modal.removeAttribute('hidden');
 
-  clearInterval(state.timerInterval);
-  state.timerRemaining = secs;
-  if (secs <= 0) {
-    state.awaitingAnswer = false;
-    handlers.onTimeout?.();
-    return;
-  }
-
-  state.timerInterval = setInterval(() => {
-    state.timerRemaining -= 1;
-    updateTimerDisplay(state.timerRemaining);
-    if (state.timerRemaining <= 0) {
-      clearInterval(state.timerInterval);
-      if (!state.awaitingAnswer) return;
+  const bodyEl = document.getElementById('challengeBody');
+  handler.render(question, bodyEl, {
+    initialRemaining: remainingSecs,
+    onProgress: handlers.onProgress,
+    onTick: (secs, total) => updateTimerDisplay(secs, total),
+    onComplete: (res) => {
       state.awaitingAnswer = false;
-      document.querySelectorAll('.option-btn').forEach(b => { b.disabled = true; });
-      handlers.onTimeout?.();
+      if (res?.timeout && handlers.onTimeout) {
+        handlers.onTimeout(res);
+      } else {
+        handlers.onResult?.(res);
+      }
     }
-  }, 1000);
-
-  setTimeout(() => optionsEl.querySelector('.option-btn')?.focus(), 100);
+  });
 }
 
 /** Enable column buttons for the local online player; full columns stay closed. */
